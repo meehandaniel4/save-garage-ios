@@ -352,7 +352,8 @@
       strong.textContent = 'Uploads to Xbox are stopped for now.';
       h.appendChild(strong);
       const exact = document.createElement('p');
-      exact.textContent = uploadStop.text || '';
+      exact.className = 'pg-upload-stop-text';
+      exact.textContent = uploadStop.text || 'Xbox gave no reason. Show details on the card above has the step it stopped at.';
       const ways = document.createElement('p');
       ways.textContent = uploadStop.restoreStopped
         ? 'Xbox refused a restore. Close Pocket Garage fully and open it again before you restore, or copy your save to your Xbox another way.'
@@ -435,15 +436,21 @@
       ['credits', () => { const f = $('#find-dialog'); if (f && f.open) f.close(); platform(null); return press('.foot [data-view="credits"]'); }],
       ['footer', () => show('footer.foot')],
     ];
-    let waited = 0;
+    // sim_smoke.sh steps the tour: it asks for each stop (EngineWebView.swift calls window.__pgTourNext) and takes the
+    // screenshot once that stop is in page.log. A stop it never asks for still comes after `every` seconds.
+    let waited = 0, at = 0, timer = 0;
     const run = i => {
+      clearTimeout(timer);
+      if (i < at) return;
+      at = i + 1;
       if (i >= STOPS.length) { post({kind: 'log', msg: 'tour done'}); return; }
       let ok = false;
       try { ok = STOPS[i][1](); } catch (e) { ok = false; }
       post({kind: 'log', msg: `tour stop ${i + 1} ${STOPS[i][0]}${ok ? '' : ' (not found)'}`});
-      setTimeout(() => run(i + 1), every);
+      timer = setTimeout(() => run(i + 1), Math.max(every, 30000));
     };
-    const start = () => {      // once the page has drawn a step (or after a minute), then one stop every few seconds
+    window.__pgTourNext = () => { if (at > 0) run(at); };
+    const start = () => {      // once the page has drawn a step (or after a minute)
       if ($('main .title-card, main [data-sgxb-screen]') || waited >= 60) setTimeout(() => run(0), 2000);
       else { waited++; setTimeout(start, 1000); }
     };

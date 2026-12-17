@@ -69,6 +69,11 @@ def run():
         traceback.print_exc()
     import app
     app.SHELL_OPEN = open_folder
+    try:
+        import ios_patches
+        ios_patches.mirror_job_log(app)
+    except Exception:
+        traceback.print_exc()
     app.main()
 
 

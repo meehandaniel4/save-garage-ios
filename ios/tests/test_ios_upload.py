@@ -279,6 +279,9 @@ class UploadTest(D.EngineFixture, unittest.TestCase):
         self.assertEqual(e.code, code)
         # the exact answer: the request, the status, the service's code and words, and XErr
         self.assertIn('UpdateSavedGame: HTTP %d' % status, e.detail)
+        # Show details opens with where the send stopped and what became of the cloud save (the page keeps 300 chars)
+        self.assertTrue(e.detail.startswith('Pocket Garage: stopped after BeforeUpdateSavedGame (Xbox refused the write'), e.detail)
+        self.assertIn('UpdateSavedGame: HTTP %d' % status, e.detail[:300])
         if body.get('code'):
             self.assertIn('service code=' + body['code'], e.detail)
         if body.get('description'):

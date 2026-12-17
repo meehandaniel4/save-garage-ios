@@ -152,6 +152,21 @@ def stop_text(stop):
             % (head, '' if not stop['restoreStopped'] else ' once Pocket Garage is opened again'))
 
 
+def failure_summary(exc, journal):
+    """One line for Show details on any failed send or restore, first in the detail (the page keeps 300 characters):
+    the step it stopped at (the transfer journal), whether the cloud save was written, Xbox's answer or the error."""
+    events = [e.get('stage') for e in (journal or {}).get('events') or [] if isinstance(e, dict)]
+    steps = [x for x in events if x not in ('Failed', 'ReleaseLock', 'ReleaseLockFailed')]
+    outcome = (journal or {}).get('outcome') or ''
+    cloud = {'not-written': 'cloud save not changed', 'partial-or-uncertain': 'cloud save may be partly written',
+             'verified': 'cloud save written and checked'}.get(outcome, 'cloud save state unknown')
+    a = service_answer(exc)
+    if a and 400 <= a['status'] < 500 and outcome == 'partial-or-uncertain':
+        cloud = 'Xbox refused the write, so the cloud save itself was not changed'
+    said = answer_text(a) if a else '%s: %s' % (type(exc).__name__, _clean(str(exc), 160) or 'no message')
+    return 'Pocket Garage: stopped after %s (%s). %s' % (_word(steps[-1]) if steps else 'the start', cloud, said)
+
+
 def patch_upload():
     from xbox_cloud import backup, controller, errors, transport
     from xbox_cloud.common import now, read_json
@@ -189,6 +204,9 @@ def patch_upload():
         a = service_answer(exc)
         if a and a['xerr'] and ('XErr ' + a['xerr']) not in (detail or ''):
             detail = '%s; XErr %s' % (detail, a['xerr'])
+        summary = getattr(exc, 'pg_summary', '')
+        if summary:                             # Show details on iOS always says where a send stopped and what Xbox said
+            detail = summary + (' | ' + detail if detail else '')
         return code, detail
 
     errors.classify = _classify
@@ -234,6 +252,15 @@ def patch_upload():
         try:
             return upload(self, restore, point)
         except Exception as exc:
+            try:
+                journal = read_json(self.root / 'transfers' / self.transfer['id'] / 'journal.json') if self.transfer else {}
+            except Exception:
+                journal = {}
+            try:
+                exc.pg_summary = failure_summary(exc, journal)
+                self.app.log(exc.pg_summary)
+            except Exception:
+                pass
             stop = stop_for(self, exc, action)
             if stop:
                 self._pg_upload_stop = stop
@@ -320,3 +347,20 @@ def apply():
     if xbox_on_ios():
         patch_xbox()
         patch_upload()
+
+
+def mirror_job_log(app):
+    """POCKET GARAGE: every line of a job's log also goes to stdout (Documents/Logs/engine.log), so what a job did is still
+    on the phone after the app closes: on its own the engine keeps a job's log in memory only. Scrubbed as the job log
+    is, and with addresses and long opaque strings (tokens, signatures) taken out."""
+    orig = app.log
+    if getattr(orig, 'pg_mirror', False):
+        return
+    def log(msg):
+        orig(msg)
+        try:
+            print('[job %s] %s' % (app.JOB.get('kind') or '', _clean(app.scrub(msg), 600)), flush=True)
+        except Exception:
+            pass
+    log.pg_mirror = True
+    app.log = log

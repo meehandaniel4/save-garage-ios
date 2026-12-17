@@ -84,18 +84,24 @@ EVERY=6
 xcrun simctl terminate "$DEV" "$BUNDLE" >/dev/null 2>&1 || true
 sleep 2
 xcrun simctl launch "$DEV" "$BUNDLE" -PGTour 1 -PGTourEvery "$EVERY"
+# The tour is stepped from here: after each screenshot this script creates Logs/tour-next and the app takes the next
+# stop (EngineWebView.swift watches for the file), so a slow screenshot never falls behind the page.
+NEXT="$(dirname "$PLOG")/tour-next"
 n=1; waited=0; shots=0
 while [ "$waited" -lt 240 ]; do
   line=$(grep -o "tour stop $n [a-z0-9-]*" "$PLOG" 2>/dev/null | tail -1)
   if [ -n "$line" ]; then
     name=${line##* }
-    sleep 3   # half a stop: the page has drawn, the next stop hasn't started
+    sleep 3   # let the page draw this stop
     xcrun simctl io "$DEV" screenshot "$OUT/5-tour-$(printf '%02d' "$n")-$name.png" >/dev/null 2>&1 && shots=$((shots + 1))
-    n=$((n + 1)); continue
+    n=$((n + 1)); waited=0
+    touch "$NEXT"
+    continue
   fi
   grep -q "tour done" "$PLOG" 2>/dev/null && break
   sleep 1; waited=$((waited + 1))
 done
+rm -f "$NEXT"
 grep "tour " "$PLOG" 2>/dev/null | sed 's/^/page.log: /'
 if [ "$shots" -eq 0 ]; then
   echo "::warning::The screenshot tour didn't run (no 'tour stop' line in page.log)"

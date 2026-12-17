@@ -151,8 +151,23 @@ struct EngineWebView: UIViewRepresentable {
             }
         }
 
+        /// CI tour, stepped by ios/scripts/sim_smoke.sh: each time the script creates Documents/Logs/tour-next (a host
+        /// path on the simulator), the page takes its next stop. The script then waits for that stop's page.log line
+        /// before its screenshot, so a slow screenshot can't fall behind the tour. Only runs with -PGTour 1.
+        private var tourTimer: Timer?
+        private func startTourWatch(_ webView: WKWebView) {
+            guard tourTimer == nil else { return }
+            let next = EngineController.shared.logFolder.appendingPathComponent("tour-next")
+            tourTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak webView] _ in
+                guard let webView = webView, FileManager.default.fileExists(atPath: next.path) else { return }
+                try? FileManager.default.removeItem(at: next)
+                webView.evaluateJavaScript("window.__pgTourNext && window.__pgTourNext()", completionHandler: nil)
+            }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             PageLog.write("loaded \(PageLog.scrub(webView.url?.absoluteString ?? "?"))")
+            if EngineWebView.tourSeconds != nil { startTourWatch(webView) }
             for delay in [2.0, 15.0] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     webView.evaluateJavaScript("[document.readyState, document.title, (document.body && document.body.innerText || '').length, document.querySelectorAll('*').length, innerWidth + 'x' + innerHeight].join(' | ')") { result, error in

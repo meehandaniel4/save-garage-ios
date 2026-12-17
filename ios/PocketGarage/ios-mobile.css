@@ -80,6 +80,9 @@ html.sg-ios body { padding-left: env(safe-area-inset-left); padding-right: env(s
   html.sg-ios .foot { padding-left: .75rem; padding-right: .75rem; padding-bottom: calc(1.5rem + var(--bar-h, 0px)); }
   html.sg-ios .foot-row { flex-direction: column; gap: .6rem; }
   html.sg-ios .foot-actions { flex-wrap: wrap; }
+  /* Save Garage's own updater (the auto-update switch and its status) can't update an iPhone app, and in the column
+     footer its row ran off the right edge. New Pocket Garage versions come as GitHub releases you sideload. */
+  html.sg-ios .foot .update { display: none !important; }
   html.sg-ios .foot .credit { max-width: none; }
 }
 
