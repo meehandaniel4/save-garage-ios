@@ -39,9 +39,22 @@ for i in $(seq 1 120); do
 done
 echo "----- engine.log -----"; cat "$LOG" 2>/dev/null || echo "(no log at $LOG)"; echo "----------------------"
 xcrun simctl io "$DEV" screenshot "$OUT/1-launch.png" >/dev/null 2>&1 || true
+# one annotation per text block: GitHub shows a step's annotations on the run page, newlines encoded as %0A
+note() {  # note <level> <title> <file>
+  [ -s "$3" ] || return 0
+  printf '::%s title=%s::%s\n' "$1" "$2" "$(tail -c 6000 "$3" | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'BEGIN{ORS="%0A"} {print}')"
+}
 if [ -z "$ok" ]; then
   echo "::error::The engine did not start in the Simulator"
-  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "PocketGarage"' --style compact 2>/dev/null | tail -80
+  tail -60 "$LOG" > /tmp/pg-engine-tail.txt 2>/dev/null || echo "(no log at $LOG)" > /tmp/pg-engine-tail.txt
+  note error "engine.log (last lines)" /tmp/pg-engine-tail.txt
+  ls -la "$DATA/Documents" "$DATA/Documents/Logs" > /tmp/pg-docs.txt 2>&1
+  lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -i -E "pocketga|^COMMAND" >> /tmp/pg-docs.txt
+  note warning "app Documents and listening ports" /tmp/pg-docs.txt
+  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "PocketGarage"' --style compact 2>/dev/null \
+    | grep -v -E "com.apple.WebKit|com.apple.network|CFNetwork|RunningBoard" | tail -60 > /tmp/pg-syslog.txt
+  cat /tmp/pg-syslog.txt
+  note error "system log, PocketGarage (not WebKit)" /tmp/pg-syslog.txt
   exit 1
 fi
 PORT=$(grep -o "Save Garage running: http://127.0.0.1:[0-9]*" "$LOG" | tail -1 | sed 's/.*://')

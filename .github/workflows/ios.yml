@@ -99,10 +99,9 @@ jobs:
         run: |
           cd ios/build/out/logs 2>/dev/null || exit 0
           for f in *.log; do
-            grep -hE '(^|[^a-z])(error|fatal error|Traceback|BUILD FAILED|\*\* .* FAILED)' "$f" | grep -v 'warning:' | sort -u | head -12 |
+            grep -hE '(error:|fatal error|Traceback|BUILD FAILED)' "$f" | grep -v 'warning:' | sort -u | head -12 |
               while IFS= read -r line; do echo "::error title=$f::${line:0:400}"; done
           done
-          [ -f smoke.log ] && tail -15 smoke.log | while IFS= read -r line; do echo "::warning title=smoke.log tail::${line:0:400}"; done
           true
 
       - uses: actions/upload-artifact@v4

@@ -36,7 +36,24 @@ def open_folder(path):
         raise OSError('could not open %s: %s' % (path, e))
 
 
+def stdio_to_log():
+    """EngineController points file descriptors 1 and 2 at Documents/Logs/engine.log. Python on iOS may send
+    sys.stdout and sys.stderr to the system log instead, so the engine's lines would never reach that file: write
+    them to the descriptors."""
+    for name, fd in (('stdout', 1), ('stderr', 2)):
+        try:
+            if getattr(sys, name).fileno() == fd:
+                continue
+        except Exception:
+            pass
+        try:
+            setattr(sys, name, open(fd, 'w', buffering=1, encoding='utf-8', errors='backslashreplace', closefd=False))
+        except Exception:
+            pass
+
+
 def run():
+    stdio_to_log()
     say('Python %s on %s, engine at %s' % (sys.version.split()[0], sys.platform, ROOT))
     import main as sgmain                       # engine/main.py, imported (not run): its __main__ block stays idle
     import stdfds
