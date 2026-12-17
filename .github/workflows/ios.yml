@@ -54,7 +54,7 @@ jobs:
       - name: Stage the app's Python, engine and page
         run: |
           PYTHON=python3 bash ios/scripts/prepare_bundle.sh iphoneos
-          PYTHON=python3 SIM_ARCH=arm64 bash ios/scripts/prepare_bundle.sh iphonesimulator
+          PYTHON=python3 SIM_ARCH=$(uname -m) bash ios/scripts/prepare_bundle.sh iphonesimulator
 
       - name: Engine checks in iOS mode (host Python)
         run: |
@@ -85,7 +85,7 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/PocketGarage.xcodeproj -scheme PocketGarage -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/dd-sim \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES MARKETING_VERSION=${{ steps.ver.outputs.upstream }} \
+            ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=YES MARKETING_VERSION=${{ steps.ver.outputs.upstream }} \
             CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} build 2>&1 | tee ios/build/out/logs/sim-build.log | tail -20
 
       - name: Smoke test in the Simulator (engine starts, page loads, screenshots)
