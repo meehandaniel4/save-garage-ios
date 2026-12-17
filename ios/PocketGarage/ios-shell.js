@@ -217,6 +217,18 @@
       steps: ['Keep Pocket Garage open while it works: iOS pauses it soon after you switch apps.', 'Wait a minute.', 'Try again.'], fix: {retry: true}},
     xbox_cloud_failed: {title: 'The Xbox cloud step didn’t work', why: 'Something went wrong while talking to Xbox cloud storage.',
       steps: ['Close Pocket Garage fully (swipe it away), open it again, then try again.', 'If it fails again, choose Check Xbox account to sign in again.']},
+    // Phase 5 (experimental upload, ios_patches.py): a save read back that isn't what was sent, and uploads stopped
+    xbox_readback_failed: {title: 'The uploaded save didn’t check out',
+      why: 'After sending, Pocket Garage read the save back from Xbox, and it isn’t byte for byte what was sent. Don’t load it on your Xbox yet. Uploads are stopped until you close and reopen Pocket Garage.',
+      steps: [['Choose Restore backup to put back the backup made just before this upload.', 'Pocket Garage reads that back too, to check it.'],
+        'Then choose Download saves to see what your Xbox cloud holds now.', 'Show details says which check failed.'],
+      fix: {xboxAct: 'restore', label: 'Restore backup'}},
+    xbox_uploads_stopped: {tone: 'warn', title: 'Uploads to Xbox are stopped for now',
+      why: 'Xbox Live refused an upload earlier, or an upload didn’t check out, so Pocket Garage sends nothing more until you close and reopen it. Nothing is tried again by itself. Show details has Xbox’s exact answer.',
+      steps: [['If anything was written, choose Restore backup or Restore an older save.', 'Every upload backs up your cloud saves first, and a restore reads them back to check them.'],
+        ['Or copy your edited save to your Xbox another way.', 'Save timestamped backup keeps it in Files, On My iPhone, Pocket Garage.'],
+        'To try uploading again, close Pocket Garage fully (swipe it away) and open it again.'],
+      fix: {xboxAct: 'kept-open', label: 'Restore an older save'}},
   };
   // what the page calls the step to try again (ctx.retry: [action, label]) for fix: {retry: true}, as ui/app.js does
   function iosProblem(p, ctx) {
@@ -269,4 +281,66 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchSignOut);
   else if (document.body) watchSignOut();
+
+  // Phase 5: sending to Xbox is experimental on iPhone, and the button says so. When Xbox Live refused an upload (or one
+  // didn't check out), ios_patches.py stops uploads for the rest of the app's run: POST /api/xbox-cloud/pgupload says
+  // so, and the Send back step then shows Xbox's exact answer with the ways back, and its Send to Xbox buttons are
+  // turned off (the engine refuses them anyway). Restore backup stays, unless a restore was what Xbox refused.
+  const SEND_ACTIONS = ['upload', 'send-edits'];
+  const RESTORE_ACTIONS = ['restore', 'put-back'];
+  let uploadStop = null, stopAsked = 0, stopBusy = false;
+  function askStop() {
+    if (stopBusy || Date.now() - stopAsked < 3000 || typeof fetch !== 'function') return;
+    stopBusy = true; stopAsked = Date.now();
+    fetch('/api/xbox-cloud/pgupload', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}', credentials: 'same-origin'})
+      .then(r => r.ok ? r.json() : null)
+      .then(s => { const was = JSON.stringify(uploadStop); uploadStop = s && s.stopped ? s : null;
+                   if (JSON.stringify(uploadStop) !== was) markUpload(document); }, () => {})
+      .finally(() => { stopBusy = false; });
+  }
+  function markUpload(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    for (const b of root.querySelectorAll(SEND_ACTIONS.map(a => `[data-xbox-action="${a}"]`).join(','))) {
+      if (!b.querySelector('.pg-experimental')) {
+        const tag = document.createElement('span');
+        tag.className = 'pg-experimental';
+        tag.textContent = ' (experimental)';
+        b.appendChild(tag);
+      }
+      if (uploadStop) { b.disabled = true; b.title = 'Uploads are stopped until you reopen Pocket Garage'; }
+    }
+    if (uploadStop && uploadStop.restoreStopped)
+      for (const b of root.querySelectorAll(RESTORE_ACTIONS.map(a => `[data-xbox-action="${a}"]`).join(','))) b.disabled = true;
+    const panel = root.querySelector('.sgxb-send');
+    const old = panel && panel.querySelector('.pg-upload-stop');
+    if (old && !uploadStop) old.remove();
+    if (panel && uploadStop && !old) {
+      const box = document.createElement('div');
+      box.className = 'callout danger pg-upload-stop';
+      box.setAttribute('role', 'status');
+      box.setAttribute('data-no-i18n', '');
+      const h = document.createElement('p');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Uploads to Xbox are stopped for now.';
+      h.appendChild(strong);
+      const exact = document.createElement('p');
+      exact.textContent = uploadStop.text || '';
+      const ways = document.createElement('p');
+      ways.textContent = uploadStop.restoreStopped
+        ? 'Xbox refused a restore. Close Pocket Garage fully and open it again before you restore, or copy your save to your Xbox another way.'
+        : 'If anything was written, choose Restore backup or Restore an older save. Or copy your edited save to your Xbox another way (Save timestamped backup keeps it in Files). Close Pocket Garage fully and open it again to try uploading again.';
+      box.append(h, exact, ways);
+      panel.insertBefore(box, panel.firstChild);
+    }
+  }
+  function watchUpload() {
+    const look = () => {
+      if (document.querySelector('[data-sgxb-screen="send"]') || document.querySelector('[data-xbox-action="send-edits"]')) askStop();
+      markUpload(document);
+    };
+    look();
+    new MutationObserver(look).observe(document.body, {childList: true, subtree: true});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchUpload);
+  else if (document.body) watchUpload();
 })();

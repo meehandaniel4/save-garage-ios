@@ -26,8 +26,13 @@ License: GPL-3.0 with the additional terms in `NOTICE`, same as Save Garage.
 - Xbox cloud saves: in progress. Check Xbox account signs in with a Microsoft code (shown in the app; you enter it
   on microsoft.com/link in Safari, so Pocket Garage never sees your password). The sign-in is kept in the iOS
   Keychain on this iPhone only. Download lists GTA VI's cloud saves and opens them in the editor (tested offline
-  against a stand-in for Xbox Live, not yet against the real service); upload is experimental. Sign out of Xbox
-  (next to Check Xbox account) forgets the Keychain sign-in.
+  against a stand-in for Xbox Live, not yet against the real service). Sign out of Xbox (next to Check Xbox account)
+  forgets the Keychain sign-in.
+- Send to Xbox (experimental, untested against the real service): only when you press it. It backs up all your
+  cloud saves first (kept in Files under xbox-cloud/transfers), sends only the saves you edited, then reads them
+  back byte for byte. Restore backup and Restore an older save put a backup back and check it the same way. If Xbox
+  refuses an upload, or what it reads back differs, uploads stop until you reopen Pocket Garage, nothing is retried
+  by itself, and the Send back step shows Xbox's exact answer (status, service code, XErr, message).
 
 ## Known limits
 - Folder pickers don't work on iOS; pick single files instead.

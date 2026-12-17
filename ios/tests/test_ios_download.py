@@ -119,11 +119,16 @@ def story(slot, percent):
     return X.encode(story_jsav(), template(X.XBOX, slot=slot, percent=percent), KEYS)
 
 
-class DownloadTest(unittest.TestCase):
+class EngineFixture:
+    """The engine with Pocket Garage's iOS patches and the fake network (setUp), the page's sign-in and download steps
+    (run_flow), and the check that nothing secret was written anywhere (assertNoSecrets). test_ios_upload.py uses it too,
+    with a cloud that also takes writes (CLOUD)."""
+    CLOUD = FakeCloud
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.cloud = FakeCloud()
+        self.cloud = self.CLOUD()
         self.raw = {'SARC0003': story('SARC0003', 53.46), 'SARC0015': story('SARC0015', 99.0)}
         self.cloud.add('SARC0003,savedGame', {X.BLOB_DATA: self.raw['SARC0003'],
                                               X.BLOB_HEADER: X.save_game_header(self.raw['SARC0003'])})
@@ -154,10 +159,8 @@ class DownloadTest(unittest.TestCase):
         app.LOCAL_PREVIOUS.clear()
 
         # Pocket Garage's iOS patches, as pg_boot.py applies them, undone after the test
-        saved = [(controller, 'os'), (controller, 'open_in_file_manager'), (controller.Controller, 'broker_for'),
-                 (controller.Controller, '_ask_backup_dir'), (controller.Controller, 'dispatch'),
-                 (native_bridge, 'admin_line'), (ios_auth, 'PROMPT')]
-        for obj, name in saved:
+        import ios_patches
+        for obj, name in ios_patches.targets():
             self.addCleanup(setattr, obj, name, getattr(obj, name))
         os.environ['PG_FORCE_IOS_XBOX'] = '1'
         self.addCleanup(os.environ.pop, 'PG_FORCE_IOS_XBOX', None)
@@ -165,7 +168,6 @@ class DownloadTest(unittest.TestCase):
         ios_auth._LEARNED['sign'] = False
         self.addCleanup(ios_auth._LEARNED.update, sign=False)
         ios_auth._FALLBACK.delete(ios_auth.KEYCHAIN_KEY)
-        import ios_patches
         ios_patches.apply()
         ios_auth.PROMPT = self.ui
         auth_init = ios_auth.Auth.__init__
@@ -199,6 +201,8 @@ class DownloadTest(unittest.TestCase):
             for secret in values:
                 self.assertNotIn(secret, text)
 
+
+class DownloadTest(EngineFixture, unittest.TestCase):
     def test_download_lands_where_the_editor_opens_it(self):
         self.run_flow()
         pub = self.c.public()

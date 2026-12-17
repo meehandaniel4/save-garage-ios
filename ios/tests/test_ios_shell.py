@@ -69,6 +69,78 @@ console.log(JSON.stringify(out));
 '''
 
 
+# Phase 5: the Send to Xbox buttons say experimental, and when POST /api/xbox-cloud/pgupload says uploads are stopped,
+# they are turned off and the Send back step shows Xbox's answer. A tiny stand-in DOM: elements found by class or by
+# data-xbox-action, as the script asks for them.
+UPLOAD_HARNESS = r"""
+const vm = require('node:vm');
+const fs = require('node:fs');
+const [shellPath, answerJson] = process.argv.slice(2);
+function el(tag, attrs) {
+  const e = {tagName: tag, dataset: {}, className: '', textContent: '', children: [], attrs: {}, disabled: false, title: '',
+    parentNode: null, ...attrs};
+  e.setAttribute = (k, v) => { e.attrs[k] = v; };
+  e.appendChild = c => { c.parentNode = e; e.children.push(c); return c; };
+  e.append = (...cs) => cs.forEach(c => e.appendChild(c));
+  e.insertBefore = (c, ref) => { c.parentNode = e; const i = e.children.indexOf(ref); e.children.splice(i < 0 ? 0 : i, 0, c); return c; };
+  e.remove = () => { const p = e.parentNode; if (p) p.children.splice(p.children.indexOf(e), 1); };
+  Object.defineProperty(e, 'firstChild', {get: () => e.children[0] || null});
+  e.querySelectorAll = sel => all(e).filter(x => x !== e && matches(x, sel));
+  e.querySelector = sel => e.querySelectorAll(sel)[0] || null;
+  return e;
+}
+function all(e) { return [e].concat(...e.children.map(all)); }
+function matches(x, sel) {
+  return sel.split(',').some(one => {
+    one = one.trim();
+    let m = one.match(/^\[data-xbox-action="([^"]+)"\]$/);
+    if (m) return x.dataset.xboxAction === m[1];
+    m = one.match(/^\[data-sgxb-screen="([^"]+)"\]$/);
+    if (m) return x.dataset.sgxbScreen === m[1];
+    m = one.match(/^\.([\w-]+)$/);
+    if (m) return (' ' + x.className + ' ').includes(' ' + m[1] + ' ');
+    return false;
+  });
+}
+const body = el('body', {nodeType: 1});
+const screen = body.appendChild(el('div', {dataset: {sgxbScreen: 'send'}}));
+const panel = screen.appendChild(el('div', {className: 'panel sgxb-send'}));
+const send = panel.appendChild(el('button', {dataset: {xboxAction: 'upload'}, textContent: 'Send to Xbox'}));
+const restore = panel.appendChild(el('button', {dataset: {xboxAction: 'restore'}, textContent: 'Restore backup'}));
+const posted = [];
+const doc = {readyState: 'complete', documentElement: {classList: {add() {}}}, body, head: null,
+  addEventListener() {}, createElement: tag => el(tag),
+  querySelector: sel => body.querySelector(sel), querySelectorAll: sel => body.querySelectorAll(sel)};
+let observer = null;
+const ctx = {document: doc, URL, Blob, FileReader: class {}, setTimeout, Date, JSON,
+  fetch: (url, opts) => { posted.push([url, opts.method]); return Promise.resolve({ok: true, json: () => Promise.resolve(JSON.parse(answerJson))}); },
+  HTMLAnchorElement: class { click() {} }, NodeFilter: {SHOW_TEXT: 4},
+  MutationObserver: class { constructor(fn) { observer = fn; } observe() {} }, confirm: () => true};
+ctx.window = ctx;
+ctx.webkit = {messageHandlers: {pocketGarage: {postMessage() {}}}};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(shellPath, 'utf8'), ctx);
+setTimeout(() => {
+  observer && observer([]);
+  const box = panel.querySelector('.pg-upload-stop');
+  console.log(JSON.stringify({posted, sendText: send.children.map(c => c.textContent).join(''), sendOff: send.disabled,
+    restoreOff: restore.disabled, box: box ? box.children.map(c => c.children.length ? c.children[0].textContent : c.textContent) : null,
+    first: panel.children[0] === box}));
+}, 20);
+"""
+
+
+def run_upload_harness(answer):
+    node = shutil.which('node')
+    with tempfile.TemporaryDirectory() as d:
+        script = Path(d) / 'upload.js'
+        script.write_text(UPLOAD_HARNESS, 'utf-8')
+        run = subprocess.run([node, str(script), str(SHELL), json.dumps(answer)], capture_output=True, text=True, timeout=60)
+    if run.returncode:
+        raise AssertionError(run.stderr)
+    return json.loads(run.stdout)
+
+
 def ios_codes():
     """Every xbox_* code engine/xbox_cloud/ios_auth.py and ios_patches.py raise."""
     codes = set()
@@ -127,6 +199,34 @@ class ShellTest(unittest.TestCase):
         self.assertTrue(self.out['blocked'])        # No: the page's handler never sees the click
         self.assertTrue(self.out['passed'])         # Yes: it goes on to ui/xbox-download.js, which posts it
         self.assertEqual(self.out['asked'], 2)
+
+
+class UploadButtonTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not shutil.which('node'):
+            raise unittest.SkipTest('Node is not installed')
+
+    def test_send_says_experimental_and_runs_while_uploads_are_allowed(self):
+        out = run_upload_harness({'stopped': False, 'restoreStopped': False, 'text': '', 'answer': None, 'canRestore': True})
+        self.assertEqual(out['posted'], [['/api/xbox-cloud/pgupload', 'POST']])
+        self.assertEqual(out['sendText'], ' (experimental)')
+        self.assertFalse(out['sendOff'])
+        self.assertFalse(out['restoreOff'])
+        self.assertIsNone(out['box'])
+
+    def test_stopped_uploads_turn_send_off_and_show_xbox_answer(self):
+        text = 'Uploads stopped for this run: Xbox Live refused an upload: UpdateSavedGame: HTTP 403, XErr 2148916233.'
+        out = run_upload_harness({'stopped': True, 'restoreStopped': False, 'text': text, 'answer': {'status': 403},
+                                  'canRestore': True})
+        self.assertTrue(out['sendOff'])
+        self.assertFalse(out['restoreOff'])                 # Restore backup stays the way back
+        self.assertTrue(out['first'])
+        self.assertEqual(out['box'][0], 'Uploads to Xbox are stopped for now.')
+        self.assertEqual(out['box'][1], text)
+        self.assertIn('Restore backup', out['box'][2])
+        out = run_upload_harness({'stopped': True, 'restoreStopped': True, 'text': text, 'answer': None, 'canRestore': True})
+        self.assertTrue(out['sendOff'] and out['restoreOff'])
 
 
 if __name__ == '__main__':
