@@ -30,12 +30,16 @@ for SDK in iphoneos iphonesimulator; do
   mkdir -p "$OUT"
   "$PY" -m pip install -q --disable-pip-version-check --no-deps --target "$OUT" certifi
   if [ "$SDK" = iphoneos ]; then PLATS=(--platform ios_13_0_arm64_iphoneos); else
-    PLATS=(--platform ios_13_0_arm64_iphonesimulator --platform ios_13_0_x86_64_iphonesimulator); fi
-  if "$PY" -m pip install -q --disable-pip-version-check --target "$OUT" --only-binary=:all: --implementation cp \
+    PLATS=(--platform "ios_13_0_${SIM_ARCH:-$(uname -m)}_iphonesimulator"); fi
+  # BeeWare publishes cryptography 47.0.0 (abi3) and cffi 2.0.0 for cp313 on iOS (checked 17 Dec 2026)
+  if "$PY" -m pip install --disable-pip-version-check --target "$OUT" --only-binary=:all: --implementation cp \
        --python-version 3.13 "${PLATS[@]}" --extra-index-url https://pypi.anaconda.org/beeware/simple \
-       "cryptography>=41,<45"; then
+       "cryptography==${CRYPTOGRAPHY_VERSION:-47.0.0}" > "$B/pip-$SDK.log" 2>&1; then
     echo "cryptography for $SDK:"; ls "$OUT" | grep -i -E "cryptography|cffi" || true
   else
-    echo "::warning::No iOS cryptography wheel for $SDK: Xbox saves won't decrypt in this build"
+    tail -20 "$B/pip-$SDK.log"
+    tail -3 "$B/pip-$SDK.log" | while IFS= read -r line; do echo "::error title=pip $SDK::${line:0:300}"; done
+    echo "::error::No iOS cryptography wheel for $SDK: Xbox sign-in and Xbox saves need it"
+    exit 1
   fi
 done
