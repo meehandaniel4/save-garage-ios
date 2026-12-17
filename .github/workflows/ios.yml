@@ -1,0 +1,111 @@
+# Pocket Garage (iOS): builds an unsigned .ipa on a macOS runner, smoke-tests it in the iOS Simulator, and publishes a
+# GitHub Release tagged v<upstream version>-ios.<ios/IOS_BUILD> the first time that tag is built from main.
+# Sideload the .ipa with SideStore or AltStore (they sign it with your own Apple ID).
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'engine/**', 'ui/**', 'vendor/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Versions
+        id: ver
+        run: |
+          UP=$(python3 -c "import re; print(re.search(r\"VERSION = '([^']+)'\", open('engine/app.py').read()).group(1))")
+          N=$(tr -d '[:space:]' < ios/IOS_BUILD)
+          echo "upstream=$UP" >> "$GITHUB_OUTPUT"
+          echo "build=$N" >> "$GITHUB_OUTPUT"
+          echo "tag=v$UP-ios.$N" >> "$GITHUB_OUTPUT"
+          echo "Building Pocket Garage $UP-ios.$N"
+          xcodebuild -version
+
+      - name: Tools
+        run: |
+          brew install xcodegen
+          python3 -m pip install -q --upgrade pip
+
+      - name: Fetch Python for iOS and wheels
+        run: PYTHON=python3 bash ios/scripts/fetch_python.sh
+
+      - name: Stage the app's Python, engine and page
+        run: |
+          PYTHON=python3 bash ios/scripts/prepare_bundle.sh iphoneos
+          PYTHON=python3 SIM_ARCH=arm64 bash ios/scripts/prepare_bundle.sh iphonesimulator
+
+      - name: Engine checks in iOS mode (host Python)
+        run: |
+          python3 -m pip install -q cryptography psutil
+          python3 -m unittest tests.test_mobile_engine 2>&1 | tail -5
+
+      - name: Generate the Xcode project
+        run: cd ios && xcodegen generate
+
+      - name: Build for iPhone (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/PocketGarage.xcodeproj -scheme PocketGarage -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath ios/build/dd-device \
+            MARKETING_VERSION=${{ steps.ver.outputs.upstream }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+
+      - name: Package the .ipa
+        run: |
+          APP=ios/build/dd-device/Build/Products/Release-iphoneos/PocketGarage.app
+          ls "$APP" | head -30
+          du -sh "$APP"
+          bash ios/scripts/package_ipa.sh "$APP" "ios/build/out/PocketGarage-${{ steps.ver.outputs.upstream }}-ios.${{ steps.ver.outputs.build }}.ipa"
+
+      - name: Build for the Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/PocketGarage.xcodeproj -scheme PocketGarage -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/dd-sim \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES MARKETING_VERSION=${{ steps.ver.outputs.upstream }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} build | tail -20
+
+      - name: Smoke test in the Simulator (engine starts, page loads, screenshots)
+        run: bash ios/scripts/sim_smoke.sh ios/build/dd-sim/Build/Products/Debug-iphonesimulator/PocketGarage.app ios/build/out/screens
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PocketGarage-${{ steps.ver.outputs.tag }}
+          path: |
+            ios/build/out/
+          if-no-files-found: warn
+
+      - name: Publish the release (once per tag, from main)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=${{ steps.ver.outputs.tag }}
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists: bump ios/IOS_BUILD for a new one. This build is in the run's artifacts."
+            exit 0
+          fi
+          NOTES=ios/release-notes/$TAG.md
+          [ -f "$NOTES" ] || NOTES=ios/release-notes/default.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Pocket Garage $TAG" --notes-file "$NOTES" --prerelease \
+            ios/build/out/*.ipa ios/build/out/screens/*.png

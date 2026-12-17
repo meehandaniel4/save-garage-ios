@@ -1,0 +1,69 @@
+/* Pocket Garage - an unofficial, modified iOS version of Save Garage.
+   Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage). GNU GPL v3; see LICENSE and NOTICE.
+
+   Phone layout for the Save Garage page inside the iOS app, aimed at iPhone 18 Pro in portrait (about 402 x 874
+   points). The app injects this (ios-shell.js) so ui/ stays as upstream ships it. Everything is scoped to html.sg-ios,
+   and the layout changes to phone widths. */
+
+html.sg-ios { -webkit-text-size-adjust: 100%; }
+html.sg-ios body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+
+/* iOS zooms the page when a field under 16px gets focus: keep every field at 16px or more */
+html.sg-ios input:not([type=checkbox]):not([type=radio]):not([type=range]),
+html.sg-ios select,
+html.sg-ios textarea { font-size: max(16px, 1em); }
+
+/* the app's name: a modified version uses its own (NOTICE, additional term 4) */
+html.sg-ios .brand img { display: none; }
+html.sg-ios .brand::before {
+  content: "Pocket Garage"; display: block;
+  font: 800 1.55rem/1.05 var(--sg-font-display, system-ui); letter-spacing: -.01em; color: var(--sg-text-1, #f8f0e8);
+}
+html.sg-ios .brand .brand-sub::after { content: " \00b7  unofficial iOS port of Save Garage"; }
+
+/* safe areas: the sides in landscape (the top and bottom are kept clear by the app) */
+html.sg-ios body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+@media (max-width: 700px) {
+  html.sg-ios main { width: calc(100% - 1.5rem); padding-top: 1rem; }
+
+  /* masthead: one compact row of round icon buttons that scrolls sideways instead of wrapping into a tall block */
+  html.sg-ios .mast-art { opacity: .45; }
+  html.sg-ios .mast-row { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .6rem; }
+  html.sg-ios .mast-side {
+    flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; padding-bottom: 2px; margin-inline: -.25rem; padding-inline: .25rem;
+  }
+  html.sg-ios .mast-side::-webkit-scrollbar { display: none; }
+  html.sg-ios .mast-side > * { flex: 0 0 auto; }
+  html.sg-ios .mast-pill-label { display: none; }
+  html.sg-ios .mast-pill { min-height: 40px; min-width: 40px; justify-content: center; }
+  html.sg-ios .status { flex: 1 0 100%; order: -1; }
+
+  /* the steps across the top: scroll sideways, each step big enough to tap */
+  html.sg-ios .route { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html.sg-ios .route::-webkit-scrollbar { display: none; }
+  html.sg-ios .steps { grid-template-columns: repeat(var(--count, 6), minmax(4.6rem, 1fr)); min-width: max-content; }
+
+  /* touch targets (Apple asks for 44 points) */
+  html.sg-ios .btn, html.sg-ios button.link, html.sg-ios .file-btn { min-height: 44px; }
+  html.sg-ios .btn.small { min-height: 40px; }
+
+  /* nothing may push the page wider than the screen */
+  html.sg-ios main, html.sg-ios .foot { overflow-x: clip; }
+  html.sg-ios main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  html.sg-ios main pre, html.sg-ios main code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  html.sg-ios img, html.sg-ios video, html.sg-ios canvas { max-width: 100%; }
+
+  /* dialogs fill the phone instead of floating at desktop size */
+  html.sg-ios dialog {
+    max-width: calc(100vw - 1rem); width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto;
+  }
+
+  /* the bar that shows a job's progress stays clear of the home indicator */
+  html.sg-ios .pending, html.sg-ios .toast { max-width: calc(100vw - 1rem); }
+
+  html.sg-ios .foot { padding-left: .75rem; padding-right: .75rem; }
+  html.sg-ios .foot-row { flex-direction: column; gap: .6rem; }
+}

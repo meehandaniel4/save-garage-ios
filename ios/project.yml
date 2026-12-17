@@ -1,0 +1,48 @@
+# Pocket Garage - XcodeGen spec. The workflow (.github/workflows/ios.yml) runs `xcodegen` to make the .xcodeproj, so
+# no generated Xcode project is kept in git. Python.xcframework is fetched into ios/build/ by scripts/fetch_python.sh.
+name: PocketGarage
+options:
+  bundleIdPrefix: io.github.meehandaniel4
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    ENABLE_BITCODE: "NO"
+targets:
+  PocketGarage:
+    type: application
+    platform: iOS
+    sources:
+      - path: PocketGarage
+        excludes:
+          - "py/**"
+    settings:
+      base:
+        PRODUCT_NAME: PocketGarage
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.meehandaniel4.pocketgarage
+        INFOPLIST_FILE: PocketGarage/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: PocketGarage/PocketGarage-Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        DEAD_CODE_STRIPPING: "NO"
+        STRIP_INSTALLED_PRODUCT: "NO"
+    dependencies:
+      - framework: build/Python.xcframework
+        embed: true
+        codeSign: false
+    postBuildScripts:
+      - name: Install Python and the Save Garage engine
+        basedOnDependencyAnalysis: false
+        shell: /bin/bash
+        script: |
+          set -euo pipefail
+          bash "$PROJECT_DIR/scripts/install_python.sh"
