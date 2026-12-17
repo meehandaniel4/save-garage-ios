@@ -282,6 +282,7 @@ class File(unittest.TestCase):
                 'not json', '[]', '{}', json.dumps({**good, 'format': 'other'}), json.dumps({**good, 'extra': 1}),
                 with_(lambda x: o(x).update(extra=1)), with_(lambda x: o(x).update(character='bob')),
                 with_(lambda x: o(x).update(character='__proto__')), with_(lambda x: o(x).pop('kits')),
+                with_(lambda x: o(x).update(character=['lucia'])), with_(lambda x: o(x).update(character={'lucia': 1})),
                 with_(lambda x: o(x).update(label='0xcbe62f7c')), with_(lambda x: o(x).update(label='cbe62f7')),
                 with_(lambda x: o(x).update(label='zzzzzzzz')), with_(lambda x: o(x).update(label='cbe62f7c0')),
                 with_(lambda x: o(x)['kits'].append(['1234567g', BASE])), with_(lambda x: o(x)['kits'].append([12345678, BASE])),
@@ -411,7 +412,7 @@ class Page(unittest.TestCase):
                  good.replace('"5d61ba5b"', '"0x5d61ba5b"'), good.replace('"flag": 0', '"flag": 0, "extra": 1'), good.replace('"version": 1', '"version": 2'),
                  json.dumps({'format': 'save-garage-outfits', 'version': 1, 'outfits': [json.loads(good)['outfits'][0]] * 51}), 'nope',
                  good.replace('"flag": 0', '"flag": 0, "__proto__": {"x": 1}'), good.replace('"character": "lucia"', '"character": "constructor"'),
-                 ' ' * (S.MAX_FILE + 1) + good]
+                 ' ' * (S.MAX_FILE + 1) + good, good.replace('"character": "lucia"', '"character": ["lucia"]')]
         got = self.js(f"return {json.dumps(files)}.map(t => {{ try {{ return S.parseFile(t).length; }} catch (e) {{ return e.code; }} }});")
         want = []
         for t in files:

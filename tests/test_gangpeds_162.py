@@ -105,6 +105,7 @@ class Data(unittest.TestCase):
         other's kits, so now() can always say which one is on."""
         new = set(NPC.HAIR) | set(PTT)
         self.assertEqual(set(NPC.SHARED), new)
+        exp = {pid for _, pid in L.EXPERIMENTAL_IDS}     # 1.64.0 (redneck17b-164): hand-added looks may share a head too
         for who in L.WHO:
             looks = [p for (w, pid), p in L.PRESETS.items() if w == who and pid != 'own' and p.get('src') != 'story'
                      and not p.get('community')]
@@ -116,7 +117,7 @@ class Data(unittest.TestCase):
             for h, ps in by_head.items():
                 if len(ps) < 2:
                     continue
-                self.assertTrue(any(p['id'] in new for p in ps), (h, [p['id'] for p in ps]))
+                self.assertTrue(any(p['id'] in new or p['id'] in exp for p in ps), (h, [p['id'] for p in ps]))
                 for i, a in enumerate(ps):
                     for b in ps[i + 1:]:
                         ka, kb = kits(a), kits(b)

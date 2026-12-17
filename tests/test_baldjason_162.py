@@ -4,7 +4,7 @@ didn't show Bones's head tattoos. engine/charlooks.py THE BARBER'S HAIRSTYLE ROW
 took Jason's barber hairstyle row out for a look whose hair held a kit not his own, and the bald looks (and three
 more) write one of his own styles, so the row stayed and the game drew its style.
 
-Checked here: the eight looks whose hair is only one of Jason's own styles now take the row out with Hair (and only
+Checked here: the nine looks whose hair is only one of Jason's own styles now take the row out with Hair (and only
 with Hair); 'own', the story disguise with his own style and the confirmed looks don't change; on three game-written
 saves the row goes (no other barber row changes, his beard row among them), the look records hold the look's style,
 the same edit again changes nothing and "Put back" gives the file back byte for byte; a row that already names the
@@ -22,9 +22,13 @@ import featurelib as fl
 import money
 import test_jasonlook_159 as J
 
-# Jason's looks whose hair is only one of his own styles (1.61.0 left his barber row for every one of them)
+# Jason's looks whose hair is only one of his own styles (1.61.0 left his barber row for every one of them).
+# BALD is the bald characters, each with a LOOK_NOTES note promising his own shaved buzz cut (Induction Cut). The
+# other own-style looks add their styles but carry no such note: bar_aviator1/Cullen/Jimmy (8e45b3e6, ee6f675b) have
+# a body of their own, while francisco_delgado (npcadds-164) writes Induction Cut and is a 'people' look, face and
+# hair only (empty body group), so it is an own-style look but not a buzz-cut-note bald one.
 BALD = ('big_mike', 'bones', 'dardan', 'freddie', 'jermaine_dukes')             # Induction Cut cce8414e
-OWN_STYLE = BALD + ('bar_aviator1', 'cullen', 'jimmy_de_santa')                 # 8e45b3e6, ee6f675b
+OWN_STYLE = BALD + ('bar_aviator1', 'cullen', 'francisco_delgado', 'jimmy_de_santa')   # 8e45b3e6, ee6f675b, cce8414e
 INDUCTION = 'cce8414e'
 ALL = list(L.PARTS)
 
@@ -42,7 +46,7 @@ def styles(b):
 
 class Rule(unittest.TestCase):
     def test_the_looks(self):
-        """Exactly these eight Jason looks write hair that is only his own style, and each takes the row out now with
+        """Exactly these nine Jason looks write hair that is only his own style, and each takes the row out now with
         Hair (all parts, or Hair alone), never without it."""
         found = sorted(i for (w, i), p in L.PRESETS.items()
                        if w == 'jason' and i != 'own' and not p.get('cw') and p.get('src') not in ('own', 'story')
@@ -107,12 +111,15 @@ class OutAndBack(unittest.TestCase):
             self.assertEqual(blog[0].get('styleRow'), 'back', path.name)
 
     def test_every_look_with_his_own_style(self):
-        """The other seven, with all parts and with Hair alone; face or body alone leave the row."""
+        """The other eight, with all parts and with Hair alone; face or body alone leave the row. francisco_delgado is
+        a 'people' look, face and hair only (empty body group), so only the parts it defines are ticked on their own:
+        asking the engine to write a part a look doesn't define is a bad_request (_choice), not asserted here."""
         b = J.ROWS[0].read_bytes()
         own = L.read(b)['characters']['jason']['own']
         before = J.rows(b)
         for pid in OWN_STYLE:
-            for parts in (None, ['hair'], ['face'], ['body']):
+            p = L.PRESETS[('jason', pid)]
+            for parts in [None, ['hair']] + [[g] for g in ('face', 'body') if p.get(g)]:
                 c = {'preset': pid, **({'parts': parts} if parts else {})}
                 out, log = go(b, **c)
                 cut = parts in (None, ['hair'])

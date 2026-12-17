@@ -177,7 +177,7 @@ class OnDemand(unittest.TestCase):
         self.assertIsNotNone(s)
         self.assertNotIn('decrypt', s)
         self.assertEqual(s['subtitle'], 'Mission 0005')
-        self.assertTrue(s['draftKey'])
+        self.assertTrue(s['draftBase'])     # #517: the internal slot carries the content key; public_state scopes it to draftKey
         self.assertEqual(self.fake.calls.count(name), 1)
         self.assertFalse(app.request_decrypt(name))                 # decrypted: nothing to do
 

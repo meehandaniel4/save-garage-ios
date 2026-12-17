@@ -79,7 +79,7 @@ The whole app state, polled about once a second by the UI.
   "skipped": [{"file": "sdimg_SAVEDATASARC0003", "subtitle": "Mission name", "why": "damaged", "savedAt": "2026-11-23T16:50:01Z" | null}],   // story saves left out: "damaged", "decrypt", "layout" or "empty" (1.53.0)
   "users": [{"id": "1447854d", "name": "Name"}],   // the users of the PS5 the session came from (its transfer data)
   "fileCount": 11,                                    // saves of the downloaded account, all of which go back to the PS5
-  "version": "1.63.1",
+  "version": "1.64.0",
   "canQuit": false,                                   // true in the desktop builds
   "update": {"auto": true, "mode": "install", "why": null, "flavour": "windows", "status": "ready", "current": "1.30.0",
              "latest": "1.30.1", "error": null, "progress": null, "total": null, "checked": 1795651200, "installed": null,

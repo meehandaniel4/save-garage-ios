@@ -1,5 +1,6 @@
 // Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
-// The new Wardrobe's standing poses (lane A, private to viewer.js), made by tools/gen_wardrobe_stances.py from the
+// The new Wardrobe's standing poses (lane A, driven by viewer.js; since 1.64.0 also shared by the editor's Body sliders
+// 3D preview, slideranim-164), made by tools/gen_wardrobe_stances.py from the
 // game's own idle clips (one still frame each): per bone, d is the rotation from the clip's rest pose (posed = rest x d,
 // glTF x, y, z, w), t SKEL_ROOT's move from rest in metres. HEELS: the feet models (drawable GUIDs) with a mid or a
 // high heel, which stand the character in the heels idle. Generated: do not edit by hand.

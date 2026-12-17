@@ -2,8 +2,12 @@
 after closing Save Garage). The page sends each save's draft (what it wants the save to look like, before Save edits)
 here a moment after each change, and asks for it again when the same save is open after a restart, an update restart
 or a reload. One file a save under <DATA>/drafts/<key>.json, where the key is the save's draftKey: a hash of the slot's
-file name and the bytes the draft is relative to (read_slot), so a draft only ever comes back for that very save, never
-for another one or a newer download of it. Edits saved into the save are kept by the save itself; the page drops a
+file name and the bytes the draft is relative to (read_slot), under the very PS5 download it is being edited in (its
+scope: the console, the user and the download, app.py draft_scope), so a draft only ever comes back for that very save,
+in that very download, and never for another one, a newer download of it, or another PS5 user or console on a shared
+computer (GitHub #517). A file opened on its own has no download scope and keeps the content key alone, so the player's
+own unsaved edits on it still come back (the 1.53.0 resume). Edits saved into the save are kept by the save itself; the
+page drops a
 draft once nothing in it is left unsaved. Nothing here is a credential: a draft is the edit picks, and a key or token
 name in it is left out anyway."""
 import hashlib
@@ -25,9 +29,21 @@ class DraftError(ValueError):
     pass
 
 
-def key_for(name, data):
-    """The draftKey of a save: its slot file name and the bytes its edits are made against."""
+def base_key(name, data):
+    """A save's content key: its slot file name and the exact bytes a draft is made against. key_for folds in the
+    download or opened file this save is being edited in (its scope), so the same bytes in a different download, or for a
+    different user or console, do not share a draft (GitHub #517)."""
     return hashlib.sha256(name.encode('utf-8') + b'\0' + data).hexdigest()[:32]
+
+
+def key_for(scope, base):
+    """A save's draftKey: its content key (base_key) under the PS5 download it is being edited in (scope: the console,
+    the user and the very download, app.py draft_scope). A fresh download of the same save, or another PS5 user or
+    console on a shared computer, has a different scope, so a stale or another user's unsaved draft does not come back
+    (GitHub #517). Without a scope (a file opened on its own, or no save open) it is the content key on its own."""
+    if not scope:
+        return base
+    return hashlib.sha256(('%s\0%s' % (scope, base)).encode('utf-8')).hexdigest()[:32]
 
 
 def _clean(v, depth=0):

@@ -57,12 +57,33 @@ def find_npc_only(b, who=WHO):
     raise unittest.SkipTest('no genuinely npc_only garment found')
 
 
+def find_npc_look_piece(b, who=WHO):
+    """A genuinely npc_only piece that is a look piece (N.is_piece: an NPC's own drawn face/hair/body/overlay piece, the
+    kind a full Roxy outfit holds), not clothes, catalogue-wearable by neither body and not already worn. It refuses
+    with 'npc_only' without force; with force on it can't be written as a worn-record kit and is declined (#497)."""
+    now = {k for k, _ in worn(b, who)}
+    other = next(w for w in L.WHO if w != who)
+    for (pw, _pid), p in L.PRESETS.items():
+        if pw != who:
+            continue
+        for k, _s in (p.get('worn') or []) + (p.get('looked') or []):
+            if k in now or not N.is_piece(who, k) or L.slot_wearable(who, k) or L.slot_wearable(other, k):
+                continue
+            try:
+                N.apply(b, {'experimental': True, who: {'kits': [[k, STATE]]}})
+            except fl.FeatureError as ex:
+                if str(ex) == 'npc_only':
+                    return k
+    raise unittest.SkipTest('no genuinely npc_only look piece found')
+
+
 class Force(unittest.TestCase):
     def setUp(self):
         b, self.own = MB.synthetic()
         self.b = b
         self.a, _ = savedit.apply(b, {'charLooks': MANDY})
         self.piece = find_npc_only(self.a)
+        self.look_piece = find_npc_look_piece(self.a)
 
     def code(self, b, edit):
         with self.assertRaises(fl.FeatureError) as e:
@@ -97,6 +118,40 @@ class Force(unittest.TestCase):
     def test_force_must_be_a_bool(self):
         self.assertEqual(self.code(self.a, {'experimental': True, 'force': 'yes', WHO: {'kits': [[self.own[1], STATE]]}}), 'bad_request')
         self.assertEqual(self.code(self.a, {'experimental': True, 'force': 1, WHO: {'kits': [[self.own[1], STATE]]}}), 'bad_request')
+
+    # 1.64.0 (forceverify #497, then forcewear #500): a forced piece that is a look piece used to be written and fail
+    # the read-back (1.63.1), then be raised as a blocking npc_look_piece at save. A look-piece-only forced outfit now
+    # declines gracefully: the save goes through byte-unchanged and the log surfaces the declined piece, no save error.
+    def test_force_look_piece_is_declined_not_a_save_error(self):
+        out, log = N.apply(self.a, {'experimental': True, 'force': True, WHO: {'kits': [[self.look_piece, STATE]]}})
+        self.assertEqual(out, self.a)                               # nothing written: the save is byte-unchanged
+        dec = next(e for e in log if e.get('feature') == 'npcdress' and e['step'] == 'declined')
+        self.assertIn(self.look_piece, dec['declined'])             # the log says which piece was left off
+        self.assertEqual(N.pieces(WHO, worn(self.a)), N.pieces(WHO, worn(out)))   # the look's own pieces are untouched
+
+    def test_force_look_piece_without_force_still_npc_only(self):
+        self.assertEqual(self.code(self.a, {'experimental': True, WHO: {'kits': [[self.look_piece, STATE]]}}), 'npc_only')
+        self.assertEqual(self.code(self.a, {'experimental': True, 'force': False, WHO: {'kits': [[self.look_piece, STATE]]}}), 'npc_only')
+
+    def test_force_mixed_applies_clothes_declines_look_piece(self):
+        # an outfit with a wearable npc_only piece and a non-round-tripping look piece: the clothes go on, the look
+        # piece is declined, and the look's own face/hair/body pieces stay exactly as they were
+        out, log = N.apply(self.a, {'experimental': True, 'force': True, WHO: {'kits': [[self.piece, STATE], [self.look_piece, STATE]]}})
+        kits = worn(out)
+        worn_now = {k for k, _ in kits}
+        self.assertIn(self.piece, worn_now)                         # the clothes piece went on
+        self.assertNotIn(self.look_piece, worn_now)                 # the look piece was left off
+        wear = next(e for e in log if e.get('feature') == 'npcdress' and e['step'] == 'wear')
+        self.assertIn(self.look_piece, wear['declined'])            # the log says which piece was declined
+        self.assertEqual(N.pieces(WHO, worn(self.a)), N.pieces(WHO, kits))   # look pieces untouched
+        json.loads(fl.Save(out).text(L.LOOKS))                      # the save parses
+        # the inventory is untouched (forced pieces are worn-record only)
+        self.assertEqual(fl.Save(self.a).text(money.SEC_INV), fl.Save(out).text(money.SEC_INV))
+        # the same edit again is a byte no-op (the clothes are already on); the look piece is still surfaced as declined
+        out2, log2 = N.apply(out, {'experimental': True, 'force': True, WHO: {'kits': [[self.piece, STATE], [self.look_piece, STATE]]}})
+        self.assertEqual(out2, out)                                 # byte-identical: nothing newly written
+        self.assertFalse([e for e in log2 if e.get('feature') == 'npcdress' and e.get('step') == 'wear'])
+        self.assertIn(self.look_piece, next(e for e in log2 if e.get('step') == 'declined')['declined'])
 
 
 @unittest.skipUnless(SAVE.exists(), 'the game-written save is not on this machine')

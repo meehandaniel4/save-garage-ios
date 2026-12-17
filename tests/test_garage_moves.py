@@ -158,7 +158,17 @@ class Moves(unittest.TestCase):
         self.refused(dict(EXP, replace=[{'key': '00001002', 'model': 'c1e908d2'}], moves=[{'key': '00001001', 'to': self.g2 + ':1'}]),
                      'spot_taken', self.full)
         self.refused(dict(EXP, add=[{'model': 'c1e908d2', 'spot': self.g2 + ':1'}], moves=[{'key': '00001001', 'to': self.g2 + ':1'}]), 'spot_taken')
-        self.refused(dict(EXP, remove=['00001001'], moves=[{'key': '00001001', 'to': self.g2 + ':1'}]), 'stale_item')
+
+    def test_remove_then_move_the_same_car_skips_the_move(self):
+        # the move's car is the one this same edit takes out: the move is skipped (not stale_item), the remove applies
+        out, log = g.apply(self.base, dict(EXP, remove=['00001001'], moves=[{'key': '00001001', 'to': self.g2 + ':1'}]))
+        keys = {v['key'] for v in g.read(out)['vehicles']}
+        self.assertNotIn('00001001', keys)                   # the car is gone
+        self.assertIn('00001003', keys)                      # the untouched car stays
+        self.assertEqual([x['step'] for x in log if x['step'] == 'remove'], ['remove'])
+        skipped = [x for x in log if x.get('skipped') == 'removed']
+        self.assertEqual(len(skipped), 1)
+        self.assertEqual(skipped[0]['step'], 'move')
 
     def test_refusals(self):
         to = self.g2 + ':1'

@@ -11,8 +11,8 @@ abstract: >-
   through GarlicSaves. It edits money, ammo and guns, stats, levels, the 100% checklist, the game's story cheats and
   more, and documents what it learned about the save format. It also opens saves from Xbox Series, VIctory and Whiplash
   (experimental), and runs in a web browser or as a desktop app for Windows and macOS.
-version: 1.63.1
-date-released: 2026-12-15
+version: 1.64.0
+date-released: 2026-12-17
 license: GPL-3.0-only
 repository-code: "https://github.com/NotHGM/save-garage"
 url: "https://savegarage.dev"

@@ -1715,6 +1715,16 @@ CRASH_WARN_TEXT = ('Some players report this can crash the game when it is spawn
                    'your save before you load it.')
 CRASH_WARN_MODELS = frozenset({J('marshall'), J('pulsebike'), J('riot')})
 CRASH_WARN_POLICE_SPEC = frozenset({J('sovereign107'), J('riot')})
+# BOOST ON A VEHICLE WITH NO ENGINE TO TUNE (1.64.0, branch nitrocrash-164; Discord #support, rcg5). The game's vehicle
+# data gives a few utility and emergency vehicles a boost slot (nitrous or KERS) but no real engine to tune, and fitting
+# one crashes the game when the vehicle is called or spawned: "nitro on my firetruck crashed the game after calling
+# scooterbros" and "wheel chair with nitro crashes the app too when calling it in" (msg ids 1581499561476620391,
+# 1581500555354705923). A curated set, like CRASH_WARN_MODELS, extended as reports are confirmed. Unlike the
+# spawn/call crash warnings above (a warning only, the save still written), a boost here is refused (mod_boost_crash):
+# it has no benefit on these vehicles and only breaks the save, so Save Garage won't write it. Clearing the slot back to
+# stock (part None) is still allowed, so a save that already has one can be fixed.
+BOOST_CRASH_MODELS = frozenset({J('firetruk2'), J('wheelchair')})
+BOOST_WORDS = frozenset({J('nitrous_boost_basic'), 0x1b6f6504})   # the two boost part words: Nitrous Boost, KERS Boost
 # CRASH-PRONE CALLS OF ADDED ROAD CARS (1.57.0, branch addcar-157; dev_scratch/research/addcar-157.md). Ordinary cars
 # added in a garage spot that players report crash the game when ScooterBrothers delivers them, while the same models
 # bought in the game are reported to work. {model: why it is listed}. The records these models get were compared field
@@ -2510,7 +2520,9 @@ def _mod_set(raw):
 def _check_mods(mh, pairs, force=False):
     """Refuse a set that the model can't take (MODS): mod_wrong_slot (the model has no such slot, or the part is one of
     its parts of another slot), mod_tracker (a tracker word or the marker, never written: TRACKERS), mod_unknown_part
-    (not a part of that slot of the model), mod_no_stock (null on a slot every configuration of the model fills).
+    (not a part of that slot of the model), mod_no_stock (null on a slot every configuration of the model fills),
+    mod_boost_crash (a nitrous/KERS boost on a vehicle the game crashes with one fitted: BOOST_CRASH_MODELS; refused even
+    under force, as mod_tracker is, since it only breaks the save; clearing the slot to stock is still allowed).
     Returns {slot: (word or None, item or 0)}.
 
     force (the Mod shop's experimental FORCE override, OFFLINE only): let a part through that the model's own data does
@@ -2527,6 +2539,8 @@ def _check_mods(mh, pairs, force=False):
     for slot, part in pairs:
         if slot == 'light_tint_rear' and part == REAR_TINT_NONE:
             part = None                                   # REAR TINT NONE: no rear tint is no word, as the game keeps it
+        if slot == 'boost' and part is not None and mh in BOOST_CRASH_MODELS:
+            raise fl.FeatureError('mod_boost_crash')      # BOOST ON A VEHICLE WITH NO ENGINE: refused even under force
         if slot not in sl:
             if not force:
                 raise fl.FeatureError('mod_wrong_slot')
@@ -2694,6 +2708,10 @@ def _swap_changes(st, sw):
     put, taken = [], set()
     for w in sw['put']:                                  # a shop part of one of the model's slots: that slot's old word out
         slots = [slot for slot, o in opts.items() if w in o or g154.LOOSE_SLOT.get(w) == slot]
+        # BOOST ON A VEHICLE WITH NO ENGINE: refuse via the studio swap too, as _check_mods does. The 1.54 slot data has
+        # no boost slot, so the boost word is matched directly rather than by slot.
+        if w in BOOST_WORDS and st['model'] in BOOST_CRASH_MODELS:
+            raise fl.FeatureError('mod_boost_crash')
         if any(sl in taken for sl in slots):             # one part per slot: the first put for a slot wins (the game takes
             continue                                     # one part of a slot: two spoilers don't show, 2026-12-11)
         taken |= set(slots)
@@ -2757,6 +2775,15 @@ def _protection_weak(words):
 def _protection_stacked(words):
     return bool(words) and PROTECTION_WORDS.issubset(words) and \
         sum(w in PROTECTION_WORDS for w in words) == len(PROTECTION_WORDS)
+
+
+def _protection_tyres_dropped(words):
+    """The in-game wheel-change signature (WHEEL EDIT KEEPS BULLETPROOF, Discord red.john666): the car keeps its
+    bulletproof glass and body armour but the run-flat tyre armour layer is gone, which the game itself drops when
+    the wheels are changed in game. Read of the save only; Make Bulletproof fits the full set back. Not a weak-body
+    car (that is _protection_weak) and not an already full set."""
+    p = _protection(words)
+    return 'glass' in p and 'body' in p and 'tyres' not in p
 
 
 def _protection_ok(words):
@@ -5486,8 +5513,11 @@ def _plan_upgrades(req, s, v):
         g, up = hits[0]
         if len(hits) != 1 or up['why']:
             raise fl.FeatureError('read_only')
+        up_mh = next((h for h, m in MODELS.items() if m['name'] == up['model']), None)
         add, rows_spec, words = [], [], []
         for uid in e['add']:
+            if uid == 'nitrous' and up_mh in BOOST_CRASH_MODELS:
+                raise fl.FeatureError('mod_boost_crash')   # BOOST ON A VEHICLE WITH NO ENGINE: the quick nitrous upgrade too
             if uid in up['blocked']:
                 raise fl.FeatureError('slot_in_use')
             if uid in up['installed']:
@@ -6541,7 +6571,9 @@ def _clean_tracking(t, drop_serials):
 
 def _apply_removes(b, req):
     """Take out every car named by req['remove'] and the car each req['replace'] names, in one inventory and one
-    Vehicles-section write. Returns (new bytes, log, freed) where freed[target id] is ('ok', spot) for a car taken out
+    Vehicles-section write. Returns (new bytes, log, freed, rm_keys, rm_guids) where rm_keys/rm_guids are the record ids
+    and row GUIDs of the cars this edit takes out or swaps (so _apply_main can drop an in-place edit keyed on one of
+    them rather than fail with stale_item), and freed[target id] is ('ok', spot) for a car taken out
     of a garage spot, ('ok', None) for one taken from elsewhere, or ('absent', None) when no car matched (a clean
     no-op, so removing a car that isn't there changes nothing). Refuses (nothing written) with record_shared (the
     record is used by more than this car), remove_unsupported (a part outside the main and vehicle lists, which no
@@ -6599,7 +6631,11 @@ def _apply_removes(b, req):
             picked.add(row['guid'])
             chosen.append((row, spot, where))
     if not chosen:
-        return b, [], freed
+        return b, [], freed, set(), set()
+    # the record ids and row GUIDs of the cars this edit takes out (remove) or swaps (replace): an in-place experimental
+    # edit keyed on one of these has no car left to land on and is dropped, not raised as stale_item (_apply_main)
+    rm_keys = {row['cols'][V_KEY] & M32 for row, _s, _w in chosen if row['cols'][V_KEY] & M32}
+    rm_guids = {row['guid'] for row, _s, _w in chosen} | {row['guid'] & M64 for row, _s, _w in chosen}
     removed, drop_recs, log, seen, removed_serials = [], set(), [], set(), set()
     for row, spot, where in chosen:
         for r in _subtree(v, row['guid']):
@@ -6656,7 +6692,7 @@ def _apply_removes(b, req):
             tt2, changed = _clean_tracking(tt, drop_serials)
             if changed:
                 s.set_text(SEC_TRACK, tt2)
-    return s.build(), log, freed
+    return s.build(), log, freed, rm_keys, rm_guids
 
 
 # ---------------------------------------------------------------- removing a garage (REMOVING A GARAGE; GitHub #313)
@@ -7359,18 +7395,72 @@ def _write_repair_costs(t, v, plan):
     return t, v2
 
 
+def _drop_edits_for_removed(req, log, rm_keys, rm_guids):
+    """A car this same edit takes out (remove) or swaps (replace) has no record id left for an in-place experimental
+    edit to land on, so any such edit keyed on that car's record id or GUID is dropped here, with a log line, instead of
+    raising stale_item and failing the whole save. This matches the trunk and condition idiom (skip, say so, carry on).
+    The per-edit stale_item guard still catches a key that no remove in this same edit accounts for: those keys are not
+    in rm_keys/rm_guids, so they are left in place to be caught as a genuine stale draft."""
+    def _skip(step, what, key):
+        log.append({'what': 'garage', 'step': step, 'skipped': 'removed', 'key': fl.hexid(key) if key else None,
+                    'label': 'Skipped a %s on a car this save also removes.' % what})
+
+    for name, step, what in (('specs', 'spec', 'vehicle spec change'), ('mods', 'mods', 'mod change'),
+                             ('mmSwaps', 'mods', 'part swap'), ('bulletproof', 'mods', 'bulletproof change'),
+                             ('finishes', 'mods', 'paint finish'), ('sirens', 'siren', 'siren change'),
+                             ('plates', 'plate', 'plate change'), ('upgrades', 'upgrade', 'performance upgrade')):
+        lst = req.get(name)
+        if not lst:
+            continue
+        kept = []
+        for e in lst:
+            if (e['key'] & M32) in rm_keys:
+                _skip(step, what, e['key'] & M32)
+            else:
+                kept.append(e)
+        req[name] = kept
+
+    for name, step, what in (('untrack', 'untrack', 'tracker removal'), ('untag', 'untag', 'red tag clear'),
+                             ('renumber', 'renumber', 'record number change')):
+        lst = req.get(name)
+        if not lst or lst == 'all':                     # "all" only ever names cars still present, nothing to drop
+            continue
+        kept = []
+        for key in lst:
+            if (key & M32) in rm_keys:
+                _skip(step, what, key & M32)
+            else:
+                kept.append(key)
+        req[name] = kept
+
+    for name, step, what in (('owners', 'owner', 'registered character change'), ('moves', 'move', 'car move')):
+        lst = req.get(name)
+        if not lst:
+            continue
+        kept = []
+        for e in lst:
+            gone = (e['val'] in rm_guids) if e['kind'] == 'guid' else ((e['val'] & M32) in rm_keys)
+            if gone:
+                _skip(step, what, None if e['kind'] == 'guid' else (e['val'] & M32))
+            else:
+                kept.append(e)
+        req[name] = kept
+
+
 def _apply_main(b, req):
     """_apply less the trunk edits. The trunk edit of a car an add puts in ("trunkEdit") goes to req['_added_trunks'],
     with the car's GUID."""
     log = []
     if req['remove'] or req['replace']:
-        b, log, freed = _apply_removes(b, req)
+        b, log, freed, rm_keys, rm_guids = _apply_removes(b, req)
         for rep in req['replace']:
             status, spot = freed.get(rep['tid'], ('absent', None))
             if status == 'ok':                          # the car was there and in a garage spot; fill the freed spot
                 if spot is not None and spot[0] in (req.get('unown') or ()):
                     raise fl.FeatureError('bad_spot', 'that garage is removed in this same edit')
                 req['add'].append(_replace_add(rep, spot, req['experimental']))
+        if rm_keys or rm_guids:                         # a car this edit removes/replaces can't also be edited in place
+            _drop_edits_for_removed(req, log, rm_keys, rm_guids)
     if req.get('unown'):                                # REMOVING A GARAGE (#313), after the cars the edit takes out
         b, ulog = _apply_unown(b, req)
         log += ulog
@@ -7906,6 +7996,8 @@ def read(b):
                 'share_no_record' if not (cars.get(r['guid']) or {}).get('key') else \
                 'model_held_back' if mh_inv in HELD_BACK else \
                 'share_edition_car' if edition_copy(mh_inv, r, _record_model(raw_r)) else None
+            prot_edit = _protection_ok(words_r) and mh_inv not in HELD_BACK \
+                and (car_mods.get(r['guid']) or {}).get('why', 'layout') in (None, 'no_slots')
             vehicles.append({'model': fl.hexid(mh) if mh is not None else None, 'item': fl.hexid(r['item']),
                              'label': label, 'where': where,
                              'storage': storage, 'guid': '%016x' % (r['guid'] & M64), 'tracked': tracked,
@@ -7962,8 +8054,10 @@ def read(b):
                              'protectionStacked': _protection_stacked(words_r),
                              # BODY ARMOUR GRADES: a body grade bullets went through (_01, _02 or _04 alone)
                              'protectionWeak': _protection_weak(words_r),
-                             'protectionEdit': _protection_ok(words_r) and mh_inv not in HELD_BACK
-                             and (car_mods.get(r['guid']) or {}).get('why', 'layout') in (None, 'no_slots'),
+                             'protectionEdit': prot_edit,
+                             # WHEEL EDIT KEEPS BULLETPROOF (red.john666): glass and body are there but the run-flat
+                             # tyre armour was dropped in game when the wheels changed; Make Bulletproof restores it
+                             'protectionTyresDropped': prot_edit and bool(words_r) and _protection_tyres_dropped(words_r),
                              # PAINT FINISH (1.57.0; EXPERIMENTAL): the finish its paint type words are, and whether
                              # "finishes" can change it (edit) or why not (why: a MODS why, paint_layout, paint_pns)
                              'paintFinish': _finish_view(_finish_state(car_mods.get(r['guid']), v, r)),

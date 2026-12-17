@@ -5776,6 +5776,20 @@ LABELS = {
 }
 import tryonpieces as _tryon  # noqa: E402  (1.54.0: other characters' pieces to try on, names in English)
 LABELS.update(_tryon.labels())
+# 1.64.0 (ADDED BY HAND, put back after a regeneration): the English names of the three item-database colour slots
+# 1.64.0 adds to the garment-families table (a51741f8/92501c6a Military Body Armor, d6c55241 Lucia Classic Foam Slides),
+# so they read with a name, not a hash. Names the game's own (gamewardrobeitems); other languages come from the
+# translated-names table.
+for _h, _w in (("a51741f8", "Body Armor (Brown)"),
+               ("92501c6a", "Body Armor (Brown Camo)"),
+               ("d6c55241", "Classic Foam Slides (Slate Blue)")):
+    LABELS.setdefault(_h, [_w, None, None, None, "game"])
+# 1.64.0 (ADDED BY HAND, put back after a regeneration): Raymond's chain (a5431c7e), a character chain requested on
+# Discord (thread 1577318283181301924) with the Roxy/Bae-Luxe chains. The gta6-hash-database names it
+# u_m_m_tower_able_necklacependant_mo1_000_large_ws04_full: a necklace pendant on the mo1 ambient body, NOT a player
+# body (mr1/fr1), so it stays NPC-only (a try-on piece of it would be refused as not_compatible on both leads, so it is
+# not in tryonpieces). Named here only, so a save that holds it (an NPC swap) reads with a name instead of the hash.
+LABELS.setdefault("a5431c7e", ["Raymond's Chain", None, None, None, "game"])
 ALSO = {
     "c3a087dc": ["Tomás Pendant", "Tomás necklace"],
     "c8d69f59": ["costume cap"],

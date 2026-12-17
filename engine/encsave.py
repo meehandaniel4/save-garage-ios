@@ -34,6 +34,7 @@ import struct
 import time
 import uuid
 import zipfile
+import zlib
 
 import xboxsave
 
@@ -167,7 +168,7 @@ def _read_zip(data):
         try:
             with z.open(i) as f:
                 b = f.read(MAX_IMAGE + 1)
-        except (zipfile.BadZipFile, ValueError, EOFError, NotImplementedError, RuntimeError, OSError):
+        except (zipfile.BadZipFile, ValueError, EOFError, NotImplementedError, RuntimeError, OSError, zlib.error):
             raise EncSaveError('enc_not_image', n) from None
         if not is_image(b):
             raise EncSaveError('enc_not_image', n)

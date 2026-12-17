@@ -28,7 +28,11 @@ WHAT IS EDITABLE, AND WHAT COUNTS AS EVIDENCE
     kits) and none of the 34 bundled outfits has two garments at one slot, and on a PS5 two lower-body pieces in one
     saved outfit hid it. A garment's slot is its wardrobe row's in this save, else the catalogue's; costume pieces with
     neither are not compared. One exception (1.57.0, TIGHTS UNDER UNDERWEAR below): Lucia's fishnet tights with one
-    pair of briefs, bikini bottoms or a thong, which the game draws on two layers.
+    pair of briefs, bikini bottoms or a thong, which the game draws on two layers. 1.64.0 (slotclash-164, _slotclash):
+    the experimental top-level 'allowSlotClash' flag lets two garments share a wardrobe slot instead of this refusal,
+    off by default, only with the master Experimental switch on, and warned that the game may hide the whole outfit on a
+    console (keep a backup). Only this one refusal is downgraded: every other guard, and the apply verify / round-trip,
+    still fire, so a relaxed outfit that cannot re-parse to the plan is still refused (verify_failed), never written garbage.
   * A garment's StateName must be one this garment has somewhere in that evidence; a garment never seen worn gets
     equip.state_for's answer (BASE only where every garment seen at its slot is BASE), or the one state the other colours
     of its model have in that evidence (family_state, 1.51.0), or a state the game's own outfit definitions give it
@@ -421,13 +425,16 @@ class _Evidence:
         catalogue wardrobe item for it (apply adds that one first). Unknown (True) when the wardrobe can't be read."""
         return not self.inv_ok or g in self.owned or (self.catalog(g) == 'mine' and g not in items.OWNER_ONLY)
 
-    def garment(self, g, s, allow=False, whole=False, untested=False):
+    def garment(self, g, s, allow=False, whole=False, untested=False, xbox=False):
         """[problem codes] for one garment in an outfit of this character. allow: the slot's allowUnwritten (module
         docstring): an unverified garment becomes 'unwritten_garment', unless a PS5 showed it hiding an outfit or
         dropped it. whole: the garment comes with a whole game outfit the record holds (all of the garments of one of this
         save's records or of a bundled outfit), which the not-owned rule (UNOWNED, module docstring)
         leaves alone. untested: the character's allowUntested (UNTESTED, module docstring): an untested way of wearing
-        a catalogue item never worn here becomes 'untested_state' when the state is its guess() or BASE."""
+        a catalogue item never worn here becomes 'untested_state' when the state is its guess() or BASE. xbox: the save's
+        platform is Xbox (NOT SHOWN, GitHub #297): a piece flagged noshow='xbox' (tryonpieces) stays refused as
+        'not_shown'; on a non-Xbox target (PS5 or unknown/PS5-default) such a piece is let through the slot's allowUnwritten
+        like any other try-on piece the game hasn't given, not hard-refused."""
         if g in equip.HIDES.get(self.who, {}):          # never written (equip.HIDES)
             return ['hides_outfit']
         if s not in self.known_states:
@@ -446,8 +453,13 @@ class _Evidence:
             return ['not_compatible']
         if cat is None and _body(g) not in (None, self.who) and g not in HIDES_ANY and not seen and not story:
             return ['not_compatible']                   # 1.57.0: a costume piece only the other body's game outfits hold
-        if g in tryonpieces.NO_SHOW_INT:                # never written: a player's console never showed it (NOT SHOWN)
-            return ['not_shown']
+        if g in tryonpieces.NO_SHOW_INT:                # a player's console never showed it (NOT SHOWN, GitHub #297)
+            # 1.64.0 (noshow-164): refuse on Xbox as before; keep refusing any reason other than 'xbox' (none today) on
+            # every platform; keep refusing when the slot's experimental switch is off. On a non-Xbox target with the
+            # switch on, fall through to the unverified handling below, so the piece is written as 'unwritten_garment'
+            # through the same guards every other try-on piece uses (allow/HIDES/dropped still apply), not hard-refused.
+            if xbox or not allow or g not in tryonpieces.NO_SHOW_XBOX_INT:
+                return ['not_shown']
         out = []
         if cat is None and not seen and not story:
             if not allow:
@@ -763,7 +775,11 @@ def _target(x):
 def _norm(edit):
     """{who: {'slots': {slot hex: target | None}, 'acknowledgeUnverified': bool, 'allowUntested': bool}} ->
     {who: ({slot int: target}, ack, untested)}."""
-    if not isinstance(edit, dict) or set(edit) - set(WHO):
+    if not isinstance(edit, dict) or set(edit) - set(WHO) - {'xbox', 'allowSlotClash'}:
+        raise fl.FeatureError('bad_request')
+    if not isinstance(edit.get('xbox', False), bool):   # 1.64.0 (noshow-164): the save's platform, set by app.py (_xbox)
+        raise fl.FeatureError('bad_request')
+    if not isinstance(edit.get('allowSlotClash', False), bool):   # 1.64.0 (slotclash-164): the experimental slot-clash relax (_slotclash)
         raise fl.FeatureError('bad_request')
     out = {}
     for who in WHO:
@@ -788,10 +804,28 @@ def _norm(edit):
     return out
 
 
+def _xbox(edit):
+    """Whether the save's platform is Xbox (1.64.0, noshow-164, NOT SHOWN): the top-level 'xbox' flag app.py sets from
+    the session (not is_ps5_session()). Default False (a non-Xbox / PS5-default / unknown target), so a noshow='xbox'
+    piece is only relaxed through the slot's allowUnwritten, never on Xbox. Read after _norm has checked it is a bool."""
+    return bool((edit or {}).get('xbox'))
+
+
+def _slotclash(edit):
+    """Whether two garments may share one wardrobe slot in this edit (1.64.0, slotclash-164, experimental opt-in, off by
+    default): the top-level 'allowSlotClash' flag the UI sends only with the master Experimental switch on. Default False
+    is the current refusal, byte for byte. KNOWN CONSOLE HAZARD: a PS5 hid the WHOLE outfit that had two pieces at one
+    wardrobe slot (moddedlooks.py IDEAS NOT USED), so this is experimental-only and warned, and never the default. Only
+    the slot_clash refusal is downgraded: every other guard, and the apply verify / round-trip, still fire. Read after
+    _norm has checked it is a bool."""
+    return bool((edit or {}).get('allowSlotClash'))
+
+
 def _allowed(edit):
     """{who: {slot int}} of the slots whose target has 'allowUnwritten': true (after _norm has checked the shapes)."""
     out = {}
-    for who, c in (edit or {}).items():
+    for who in WHO:
+        c = (edit or {}).get(who)
         for sk, x in ((c or {}).get('slots') or {}).items():
             if isinstance(x, dict) and x.get('allowUnwritten') is True and (x.get('kits') or []):
                 out.setdefault(who, set()).add(equip.parse_hash(sk))
@@ -841,6 +875,8 @@ def check(b, edit):
     left in the lists."""
     plan = _norm(edit)
     allowed = _allowed(edit)
+    xbox = _xbox(edit)
+    clash = _slotclash(edit)
     s = fl.Save(b)
     t = s.text(SEC)
     O._layout(t)
@@ -858,12 +894,12 @@ def check(b, edit):
             probs = []
             whole = _whole(ev, si, kits)
             for g, st in kits:
-                p = ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt)
+                p = ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt, xbox)
                 for hard in HARD_CODES:
                     if hard in p:
                         raise _where(fl.FeatureError(hard, _hex(g)), who, si)
                 probs += [x for x in p if x not in probs]
-            if slot_clash([(g, equip._kit_slot(g, ev.rowmap)) for g, _ in kits]):   # one garment a wardrobe slot (docstring)
+            if not clash and slot_clash([(g, equip._kit_slot(g, ev.rowmap)) for g, _ in kits]):   # one garment a wardrobe slot (docstring); relaxed only by allowSlotClash (slotclash-164, _slotclash)
                 raise _where(fl.FeatureError('slot_clash'), who, si)
             if label and label not in ev.labels:
                 if label not in gamelabels.OWNER_LABELS:
@@ -881,6 +917,7 @@ def check_pieces(b, edit):
     {garment hex: [codes]}}}. Shapes and layout still raise as in check."""
     plan = _norm(edit)
     allowed = _allowed(edit)
+    xbox = _xbox(edit)
     s = fl.Save(b)
     t = s.text(SEC)
     O._layout(t)
@@ -891,7 +928,7 @@ def check_pieces(b, edit):
         res = out.setdefault(who, {})
         for si, (kits, label, flag) in slots.items():
             whole = _whole(ev, si, kits)
-            res[_hex(si)] = {_hex(g): ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt) for g, st in kits}
+            res[_hex(si)] = {_hex(g): ev.garment(g, st, si in allowed.get(who, ()), g in whole, unt, xbox) for g, st in kits}
     return out
 
 

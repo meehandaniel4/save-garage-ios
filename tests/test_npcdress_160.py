@@ -288,7 +288,8 @@ class WearNow(unittest.TestCase):
         self.assertEqual(next(c for c in outfiteditor.read(self.b)['characters'] if c['key'] == 'lucia')['current'].get('lookPieces', []), [])
 
     def test_request_reaches_savedit(self):
-        self.assertEqual(app.patch_edits({'npcDress': {'experimental': True}})['npcDress'], {'experimental': True})
+        # 1.64.0 (noshow-164): patch_edits stamps the save's platform onto the npcDress edit (xbox from the session)
+        self.assertEqual(app.patch_edits({'npcDress': {'experimental': True}})['npcDress'], {'experimental': True, 'xbox': False})
         with self.assertRaises(ValueError):
             app.patch_edits({'npcDress': [1]})
 

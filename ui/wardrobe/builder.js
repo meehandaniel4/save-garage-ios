@@ -103,6 +103,9 @@ export function create(ctx = {}) {
   const file = () => { try { return typeof host.file === 'function' ? host.file() || '' : ''; } catch { return ''; } };
   const engine = () => !host.demo && typeof host.api === 'function' && !!file();
   const experimental = () => { try { return !!host.experimental?.(); } catch { return false; } };
+  // 1.64.0 (noshow-164, GitHub #297): the save's platform. A noshow='xbox' piece is hard-refused only on an Xbox save;
+  // on a PS5 or unknown/PS5-default save it is treated as a try-on piece the experimental switch can let through.
+  const targetXbox = () => { try { return host.platform?.() === 'xbox'; } catch { return false; } };
   const ext = () => store?.ext ? store.ext('E') : {};
   const lang = () => { try { return typeof host.lang === 'function' ? host.lang() || 'en' : 'en'; } catch { return 'en'; } };
 
@@ -341,7 +344,7 @@ export function create(ctx = {}) {
   function estimate(id, w, o = now(w)) {
     const C = char(w), it = item(id, w), kit = it?.fits === 'kit' || it?.fits === 'npc';
     if (!C) return kit ? {s: 'experimental', code: 'try_on'} : {s: 'unknown', code: ''};
-    if (C.noShow.has(id)) return {s: 'refused', code: 'not_shown'};     // a player's Xbox never showed it: allowed or not
+    if (C.noShow.has(id) && targetXbox()) return {s: 'refused', code: 'not_shown'};     // Xbox: a player's console never showed it; on PS5 it falls through as a try-on piece
     // seen: the game wrote it for this character (its states in the evidence, or a piece of one of its whole outfits,
     // bundled and story looks included)
     const seen = !!C.shown[id] || C.whole.some(x => x.includes(id)), my = mine(id, w), owned = C.owned ? C.owned.has(id) : true;

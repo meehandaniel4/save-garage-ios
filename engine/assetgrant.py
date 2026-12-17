@@ -59,7 +59,8 @@ def ask(token, version='', url=None, curl=None):
            '-H', 'Content-Type: application/octet-stream', '-H', 'X-SG-Time: %d' % when, '-H', 'X-SG-Auth: ' + auth,
            '-H', 'X-SG-Ver: ' + ver, '--data-binary', '@-', '-o', '-'] + list(garlic.ANSWER_ARGS) + [url or URL]
     try:
-        r = subprocess.run(cmd, input=b'', capture_output=True, timeout=TIMEOUT + 10, creationflags=NOWIN)
+        r = subprocess.run(cmd, input=b'', capture_output=True, timeout=TIMEOUT + 10, creationflags=NOWIN,
+                           env=garlic.curl_env())
     except (subprocess.SubprocessError, OSError):
         raise GrantError('network')
     if garlic.curl_exit(r.returncode, r.stdout, cmd) != 0:       # an exit 43 after a whole answer is that answer

@@ -1,13 +1,17 @@
-"""Vicki's hair comes out black (1.62.0, vickihair-162; Discord thread 1581871338828603516, dari.anis and "a lot of
-us": with the Vicki look on Lucia "her hair doesn't come out right either, just stays black").
+"""Vicki's hair (1.62.0 vickihair-162, then REVERTED in 1.64.0 vickihair-164; Discord thread 1581871338828603516,
+dari.anis and "a lot of us").
 
-The render-cache entry of Vicki's bun 49ac91c5 that the Vicki look writes is the full-body Vicki save's own (CW), and it
-carries the hair data's tints, Tint0/Tint1/Tint2 = 0 (hash database: c4d75d79, f4fb3dec, ab5d2a85): a fixed tint,
-whatever hair colour kit the look records hold (her Light Blonde 18661102, or the Barber's colour since 1.61.0).
-Every other hair of a working look save carries 255 there (Mandy's 4f8b73eb, Valentina's 999e33c4, Sexyy Red's
-ac692b37), and Sexyy Red's hair is 0 in the game's data: the game wrote 255 beside her colour kit. So the Vicki look
-writes the bun's entry with 255 (charlooks.HAIR_TINT), and a Barber hair colour on a save written before fixes an
-entry still at 0 (barber.py HAIR FROM A CHARACTER LOOK). The look's row says what to expect (LOOK_NOTES).
+1.62.0 read "her hair just stays black" as a fixed tint 0 on the bun 49ac91c5's render-cache entry and wrote 255 there
+so the look's Light Blonde colour kit would show (charlooks.HAIR_TINT). 1.64.0: dari on a PS5, with screenshots, showed
+that direction was WRONG. The bun's own entry holds a TWO-tone palette (two colour layers 0x44e21c90 + 0x612d31ea, a
+$0x12f85293 palette): Vicki's real magenta-over-black hair. At its confirmed-save tint 0 (the exact bytes SARC0007
+holds - verified from the save) that two-tone draws and her tattoos render; writing 255 made the game override it with
+the external Light Blonde 18661102, so she came out sunburnt and blonde with no tattoos. So HAIR_TINT is now EMPTY and
+the bun is written with its own tint 0 again, byte-identical to SARC0007 (a pure correction back to the confirmed save).
+18661102 stays in the look records as the save holds it, but it has NO render-cache entry, so it is never the drawn
+colour. The Barber no longer tints the bun (its two-tone draws on its own). The look's row says so (LOOK_NOTES).
+Every other hair of a working look save still carries 255 (Mandy's 4f8b73eb, Valentina's 999e33c4, Sexyy Red's
+ac692b37); only Vicki's bun is tint 0, as its own two-tone needs.
 Synthetic saves (test_charlooks_157, test_mandysave_157) and, where it is on this machine, the working Vicki save."""
 import pathlib
 import sys
@@ -43,13 +47,18 @@ def tints(e):
     return tuple(int(x) for x in TINTS.search(e).groups())
 
 
-def old_way(b):
-    """The save as 1.57.0 to 1.61.x wrote the Vicki look: the bun's entry with the working save's tints (0)."""
+_BUN0 = CW.LOOKS['vicki']['cache'][BUN].encode()                          # the confirmed save's bun (tint 0, two-tone)
+_BUN255 = _BUN0.replace(b'"$0xc4d75d79":0,"$0xf4fb3dec":0,"$0xab5d2a85":0,',
+                        b'"$0xc4d75d79":255,"$0xf4fb3dec":255,"$0xab5d2a85":255,')
+
+
+def wrote_255(b):
+    """A save as 1.62.0 to 1.63.x wrote the Vicki look: the bun's entry forced to tint 255 (the reverted-away bug that
+    made the game override her magenta/black two-tone with the external Light Blonde)."""
     s = fl.Save(b)
     t = s.text(L.LOOKS)
-    new, old = L.CW_CACHE[BUN], CW.LOOKS['vicki']['cache'][BUN].encode()
-    assert t.count(new) == 1
-    s.set_text(L.LOOKS, t.replace(new, old))
+    assert t.count(_BUN0) == 1
+    s.set_text(L.LOOKS, t.replace(_BUN0, _BUN255))
     return s.build()
 
 
@@ -62,54 +71,54 @@ class Tints(unittest.TestCase):
                 if L.ROLES.get(k) == 'hair':
                     self.assertEqual(tints(e.encode()), (0, 0, 0) if k == BUN else (255, 255, 255), (pid, k))
 
-    def test_bun_entry_takes_the_colour_kit(self):
-        """The entry the Vicki look writes is the working save's, byte for byte, but for 255 in its three tints."""
+    def test_bun_written_at_confirmed_tint0(self):
+        """1.64.0: the entry the Vicki look writes is the working save's bun byte for byte, tint 0 and all. Its two
+        colour layers are the magenta-over-black two-tone, and HAIR_TINT/tinted() no longer touch it."""
         e, raw = L.CW_CACHE[BUN], CW.LOOKS['vicki']['cache'][BUN].encode()
-        self.assertEqual(tints(e), (255, 255, 255))
-        self.assertEqual(e.replace(b':255,', b':0,'), raw)
+        self.assertEqual(e, raw)                               # byte-identical to the confirmed save's bun (tint 0)
+        self.assertEqual(tints(e), (0, 0, 0))
+        self.assertEqual(L.HAIR_TINT, frozenset())
+        self.assertEqual(L.tinted(BUN, raw), raw)              # tinted() is a no-op
         self.assertEqual(L.ALL_CACHE[BUN], e)
         self.assertEqual(json.loads(e)['$0xa41d353b'], 0)
-        for k, v in L.CW_CACHE.items():                        # every other entry: the working saves' own bytes
-            if k != BUN:
-                self.assertEqual(v, next(d['cache'][k] for d in CW.LOOKS.values() if k in d['cache']).encode(), k)
+        layers = json.loads(e)['$0xebacf18c']                  # two colour layers = the two-tone
+        self.assertEqual({l['$0x3eaddcd7']['$data'] for l in layers}, {'0x44e21c90', '0x612d31ea'})
+        for k, v in L.CW_CACHE.items():                        # every entry: the working saves' own bytes, untouched
+            self.assertEqual(v, next(d['cache'][k] for d in CW.LOOKS.values() if k in d['cache']).encode(), k)
 
     def test_vicki_write(self):
-        """The Vicki look's write: the bun worn, its entry with 255, Light Blonde in the look records."""
+        """The Vicki look's write: the bun worn, its entry at tint 0 (the magenta/black two-tone); Light Blonde stays
+        in the look records (as SARC0007 holds it) but has no render-cache entry, so it is never the drawn colour."""
         out, log = TC.go(TC.save(), preset='vicki')
         self.assertTrue(log[0]['cache'])
-        self.assertEqual(tints(entries(out)[BUN]), (255, 255, 255))
+        self.assertEqual(tints(entries(out)[BUN]), (0, 0, 0))
         self.assertIn(LIGHT_BLONDE, [k for k, _ in TC.kits(out, 'lucia', TC.LOOK)])
+        self.assertNotIn(LIGHT_BLONDE, entries(out))           # Light Blonde is not a render-cache entry
 
-    def test_written_before(self):
-        """A save written the old way (tint 0): writing Vicki again changes the bun's entry only; Lucia's own look
-        back takes it out as before."""
+    def test_corrects_an_old_255_write(self):
+        """A save written the 1.62-1.63 way (bun tint 255): writing Vicki again brings the bun back to tint 0 (the one
+        entry changes), matching a fresh write; Lucia's own look back takes the entry out; a second write is a no-op."""
         b, _ = TC.go(TC.save(), preset='vicki')
-        old = old_way(b)
-        self.assertEqual(tints(entries(old)[BUN]), (0, 0, 0))
+        old = wrote_255(b)
+        self.assertEqual(tints(entries(old)[BUN]), (255, 255, 255))
         out, log = TC.go(old, preset='vicki')
-        self.assertEqual(out, b)
+        self.assertEqual(tints(entries(out)[BUN]), (0, 0, 0))
+        self.assertEqual(out, b)                               # corrected back to the confirmed (fresh) write
         self.assertTrue(log[0]['cache'])
         own, _ = TC.go(old, preset='own')
         self.assertNotIn(BUN, entries(own))
         self.assertEqual(TC.go(out, preset='vicki'), (out, []))
 
-    def test_barber_colour_on_a_save_written_before(self):
-        """The Barber's hair colour on the old write: the colour in place of Light Blonde and the bun's entry 255;
-        the same edit again changes nothing. Nothing else in the cache changes."""
+    def test_barber_leaves_the_two_tone_alone(self):
+        """1.64.0: the Barber no longer tints the bun. A Barber colour over the Vicki look sets Lucia's colour kit but
+        leaves the bun's two-tone entry untouched (no 'hairTint' in the log), and the rest of the cache is unchanged."""
         b, _ = TC.go(TC.save(), preset='vicki')
-        old = old_way(b)
-        out, log = B.apply(old, {'lucia': {'colour': COLOUR}})
+        out, log = B.apply(b, {'lucia': {'colour': COLOUR}})
         self.assertEqual(B.read(out)['characters'][0]['current']['colour']['id'], COLOUR)
-        e0, e1 = entries(old), entries(out)
-        self.assertEqual(tints(e1[BUN]), (255, 255, 255))
-        self.assertEqual(log[0]['hairTint'], [BUN])
-        self.assertEqual({k: v for k, v in e1.items() if k != BUN}, {k: v for k, v in e0.items() if k != BUN})
-        self.assertEqual(list(e1), list(e0))
+        self.assertNotIn('hairTint', log[0])
+        self.assertEqual(entries(out), entries(b))             # the bun's two-tone (and every entry) is left as it is
+        self.assertEqual(tints(entries(out)[BUN]), (0, 0, 0))
         self.assertEqual(B.apply(out, {'lucia': {'colour': COLOUR}}), (out, []))
-        # on the new write the entry is right already: the Barber leaves the cache as it is
-        out2, log2 = B.apply(b, {'lucia': {'colour': COLOUR}})
-        self.assertEqual(entries(out2), entries(b))
-        self.assertNotIn('hairTint', log2[0])
 
     def test_other_looks_unchanged(self):
         """Mandy's write: no entry changed (her hair is 255 in her working save already)."""
@@ -120,31 +129,34 @@ class Tints(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(VICKI_SAVE), 'the working Vicki save is not on this machine')
     def test_working_vicki_save(self):
-        """The working Vicki save holds the bun's entry at 0. The Barber's colour sets it to 255 (only those three
-        numbers change in the cache); writing the Vicki look again on it changes the bun's entry alone."""
+        """1.64.0: the working Vicki save holds the bun's entry at tint 0 (its own two-tone), and the look now writes
+        exactly that - byte for byte. The Barber no longer touches it, and writing the look again changes no entry."""
         b = pathlib.Path(VICKI_SAVE).read_bytes()
         e0 = entries(b)
         self.assertEqual(tints(e0[BUN]), (0, 0, 0))
+        self.assertEqual(e0[BUN], L.CW_CACHE[BUN])             # the save's bun == what the look writes
         out, log = B.apply(b, {'lucia': {'colour': COLOUR}})
         e1 = entries(out)
-        self.assertEqual(log[0]['hairTint'], [BUN])
-        self.assertEqual(e1[BUN], L.CW_CACHE[BUN])
-        self.assertEqual([k for k in e0 if e0[k] != e1[k]], [BUN])
+        self.assertNotIn('hairTint', log[0])
+        self.assertEqual([k for k in e0 if e0[k] != e1.get(k)], [])   # the Barber changes no cache entry
         out2, log2 = TC.go(b, preset='vicki')
         e2 = entries(out2)
         self.assertEqual(e2[BUN], L.CW_CACHE[BUN])
-        self.assertEqual(sorted(k for k in e0 if e0[k] != e2.get(k)), [BUN])
+        self.assertEqual([k for k in e0 if e0[k] != e2.get(k)], [])   # writing the look again changes no entry
 
 
 class Note(unittest.TestCase):
     def test_note(self):
-        """The Vicki look's row says her hair takes the look's colour and the Barber changes it; no dash."""
+        """1.64.0: the Vicki look's row says her hair is her own magenta/black two-tone (not the blonde), and that the
+        two-tone is not console-tested yet; no Barber line, no dash."""
         note = L.LOOK_NOTES[('lucia', 'vicki')]['note']
         e = next(p for p in L.read(TC.save())['presets']['lucia'] if p['id'] == 'vicki')
         self.assertEqual(e['lookNote'], note)
         self.assertTrue(e['confirmed'])
-        for s in ('Vicki', 'Light Blonde', 'black', 'Barber', 'not tested'):
+        for s in ('Vicki', 'magenta', 'black', 'not tested', 'dari.anis'):
             self.assertIn(s, note)
+        self.assertNotIn('Light Blonde', note)                 # the blonde direction is gone
+        self.assertNotIn('Barber', note)                       # the bun draws its own two-tone
         self.assertNotIn(chr(0x2014), note)
         self.assertNotIn(chr(0x2013), note)
         self.assertEqual(L.LOOK_NOTES[('lucia', 'vicki')]['tattoos'], frozenset())

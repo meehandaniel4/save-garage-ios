@@ -225,7 +225,8 @@ def enroll(shared, iid, url, version='', curl=None, timeout=15):
            '-X', 'POST', '-H', 'Content-Type: application/json', '-H', 'Accept: application/json',
            '-H', 'X-SG-Time: %d' % when, '-H', 'X-SG-Auth: ' + auth, '-H', 'X-SG-Enroll: ' + iid,
            '--data-binary', '@-', '-o', '-'] + list(garlic.ANSWER_ARGS) + [url.rstrip('/')]
-    r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN)
+    r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN,
+                       env=garlic.curl_env())
     if garlic.curl_exit(r.returncode, r.stdout, cmd) != 0:       # an exit 43 after a whole answer is that answer
         raise OSError('enroll: curl %d' % r.returncode)
     status, _headers, out = garlic.parse_response(r.stdout)     # the status from -D -, never -w (GitHub #309)

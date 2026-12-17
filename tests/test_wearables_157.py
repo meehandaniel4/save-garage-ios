@@ -61,7 +61,8 @@ ARMOUR = {'lucia': {'aa9decef': 'Body Armor (Black)', '4f08b5c2': 'Body Armor (B
 BROWN = {'lucia': 0x4f08b5c2, 'jason': 0xcf6b169f}
 
 # #4-#8: the try-on kits, by kind
-KITS = [p for p in P.PIECES if p['trunk'] and p['sub'] not in ('masks', 'bags')]
+KITS = [p for p in P.PIECES if p['trunk'] and p['sub'] not in ('masks', 'bags') and p['id'] not in P.CHAIN_IDS]
+# the 1.64.0 character chains (P.CHAIN_IDS) are also trunk neck pieces; they are pinned in test_chains_164, not here
 KIND = {'hats': r'^hat(cowboy|fedora)_', 'neckwear': r'^neckwear[a-z]+_', 'glasses': r'^shadesnovelty_', 'wrist': r'^watchcrowex_',
         'neck': r'^necklaceriviere_'}
 

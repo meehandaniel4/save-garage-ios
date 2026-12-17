@@ -1,5 +1,6 @@
 // Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
-// The new Wardrobe's idle animation (lane A, private to viewer.js; wardroberedo-162): Lucia and Jason breathe, shift
+// The new Wardrobe's idle animation (lane A, driven by viewer.js; since 1.64.0 also shared by the editor's Body sliders
+// 3D preview, slideranim-164, so that preview breathes like the Wardrobe): Lucia and Jason breathe, shift
 // their weight from hip to hip and move their head and arms a little, instead of holding the game's idle frame stiffly.
 // It is made here, procedurally, over the standing pose (viewer-stances.js): a few smooth waves (CHANNELS) turn a few
 // bones (RIG) by at most a degree or two, so the outfit stays easy to look at.

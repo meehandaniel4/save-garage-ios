@@ -57,6 +57,34 @@ ORANGE MASCOT (1.57.0, GitHub #297, xlukesmashx-dot on an Xbox)
   37d14207, tail 918a3c27, as the game wears them) with the orange head, another colour of the outfit's own head model
   (its garment family). The same shape as the Eagle mascot. This mix is not tested on a console (combo 'orange_head').
 
+THE TACTICAL LOOK (1.64.0, group modded, experimental, not tested on a PS5): "SWAT tactical" for each, the top-demand
+  NOOSE / SWAT / operator look, built only from pieces Save Garage already catalogues (no new hashes). Jason's is the
+  game's own SWAT outfit (outfitdata j-b8a05664: armortorsoswat, armorarmswat, armorlegswat, bootstactical, pantstactical
+  and the SWAT base top) with his Police duty belt 03b49e0f, black fingerless tactical gloves 7b3dc03d, a combat helmet
+  098e4f2d and the 1 Hole Ski Mask e05b6c78; combos 'costume_plus' (a whole game outfit with pieces added), 'tactical_kit'
+  and 'mask_helmet' (the mask under the helmet is untested). Lucia has no SWAT game outfit, so hers is the same idea built
+  from her own pieces: SWAT body armour 4336720c, SWAT arm pads 98a2b988, the SWAT base top e5690c42 (the state that goes
+  under the vest), Tactical Cargos 62aa5568, her duty belt ccffceef, black tactical gloves e91b96f1, the Lightweight
+  Tactical Boots f4f941c2 and the 1 Hole Ski Mask 44f79a15; combo 'tactical_kit'. Each carries allowUnwritten: the armour
+  and duty belt are not ordinary wardrobe items (the Outfit editor refuses them as unowned_garment otherwise). There is no
+  "NOOSE" faction in GTA VI; this is a built look.
+
+VICKI'S OWN OUTFITS (1.64.0, group modded, experimental, not tested on a console): Vicki's clothes made available to
+  wear on Lucia (owner, relaying dari.anis). The garment hashes are mined from Vicki's own game data, not guessed: the
+  worn record of a genuine game-written save where the character is Vicki (saves/SARC0007) and her ped looks the engine
+  already catalogues (npcgarments.SWAPPED_LOOKS "Vicki's look" and "Vicki's beach look"). Three looks:
+   * "Vicki": the look worn in the confirmed Vicki save, her cropped tank 0505c0fb, jean shorts c679fde8, flip-flops
+     2bef8f94, a pendant necklace cb5ba5db, a smart watch 4c8626cc and painted nails 614a8cef.
+   * "Vicki's street look": her ped casual look, a casual tank f851c44b, jean shorts f92ec956, flip-flops 2bef8f94, a
+     beaded bracelet 25f7f467, a headband 95291f3d, a pendant necklace a617fc3f and multi piercings 222a479c.
+   * "Vicki's beach look": her ped beach look, a bikini top aa0bc8d2, fishnet tights 11a1bdcf and 18b3299a, swim undies
+     54451fcd, a pendant necklace 5981b546 and multi piercings 222a479c. Without her dancer boots b9871841, which the
+     game drops from Lucia (tryonpieces NOT_SHOWN, GitHub #263), so it is left out rather than ship a piece a PS5 drops.
+  Each piece is an NPC garment (npcpiecedata, not a wardrobe item), so each look carries allowUnwritten (the Outfit
+  editor refuses them as unverified_garment otherwise) and the combo 'npc_clothes'. The three branded outfits in the
+  reference photos (Delights Cabaret, Love Fist, Luxury City tanks) are not here: no distinct garment hash resolves to
+  those printed tops in the save or the engine's tables, so they are not written rather than guessed.
+
 IDEAS NOT USED
   Two pieces at one wardrobe slot (a second pair of trousers, a mask over a ski mask): 'slot_clash', which hid a whole
   outfit on a PS5. Jason's sports gloves d63d6549, Lucia's military vest 39fc8baa and work boots e54125f5 (equip.HIDES).
@@ -101,6 +129,12 @@ COMBOS = {
     # 1.57.0 (GitHub #297): the rebuilt orange look (ORANGE MASCOT in the module docstring)
     'orange_head': {'evidence': 'untested', 'blocked': True,
                     'note': 'Jason’s Mascot outfit with the orange head. The head showed on an Xbox; this mix is not tested yet.'},
+    # 1.64.0: the NOOSE / SWAT tactical look (THE TACTICAL LOOK in the module docstring)
+    'tactical_kit': {'evidence': 'untested', 'blocked': True,
+                     'note': 'A full SWAT or tactical kit: body armour, a duty belt and a mask the wardrobe does not put together. Not tested on a PS5 yet.'},
+    # 1.64.0: Vicki's own outfits (VICKI'S OWN OUTFITS in the module docstring)
+    'npc_clothes': {'evidence': 'game', 'blocked': True,
+                    'note': 'The character’s own clothes from the game, worn in the game but not sold in a shop. The wardrobe cannot put them together, so the game may drop them.'},
 }
 
 
@@ -234,6 +268,53 @@ LOOKS = [
               ['7dcfb6c3', BASE],                                       # Slim Classic Cargos
               ['c906e1c8', BASE],                                       # Lightweight Tactical Boots
               ['88c33563', BASE]]},                                     # Hockey Mask (Black & White Spikes)
+    # ---- 1.64.0: the NOOSE / SWAT tactical look (THE TACTICAL LOOK below), for both. Jason's is the game's own SWAT
+    # outfit (outfitdata j-b8a05664) with his Police duty belt, tactical gloves, a combat helmet and a ski mask; Lucia's
+    # is the same idea built from her own pieces (she has no SWAT game outfit). All pieces Save Garage already catalogues.
+    {'id': 'j-md-swat-tactical', 'who': 'jason', 'title': 'SWAT tactical', 'base': 'j-b8a05664',
+     'combos': ['costume_plus', 'tactical_kit', 'mask_helmet'], 'allowUnwritten': True,
+     'kits': _whole('j-b8a05664',
+                    ['03b49e0f', 'f4fa40f6'],                           # Police duty belt, as his Police outfit wears it
+                    ['7b3dc03d', BASE],                                 # black fingerless tactical gloves
+                    ['098e4f2d', '79928467'],                           # tactical combat helmet, the state the SWAT/Soldier look uses
+                    ['e05b6c78', BASE])},                               # 1 Hole Ski Mask (Black Rib Knit)
+    {'id': 'l-md-swat-tactical', 'who': 'lucia', 'title': 'SWAT tactical', 'base': None,
+     'combos': ['tactical_kit'], 'allowUnwritten': True,
+     'kits': [['4336720c', BASE],                                       # SWAT body armour (Black)
+              ['98a2b988', BASE],                                       # SWAT arm pads (Black)
+              ['e5690c42', '2b487652'],                                 # SWAT base top (long sleeves), the state that goes under the vest
+              ['62aa5568', BASE],                                       # Tactical Cargos (grey)
+              ['ccffceef', BASE],                                       # her duty belt (Black), as her Police outfit wears it
+              ['e91b96f1', BASE],                                       # black tactical gloves
+              ['f4f941c2', LACED],                                      # Lightweight Tactical Boots (Black)
+              ['44f79a15', BASE]]},                                     # 1 Hole Ski Mask (Black Rib Knit)
+    # ---- 1.64.0: Vicki's own outfits (VICKI'S OWN OUTFITS below), for Lucia. Each piece is an NPC garment from Vicki's
+    # own game data (saves/SARC0007 worn record and npcgarments.SWAPPED_LOOKS), so each carries allowUnwritten.
+    {'id': 'l-md-vicki', 'who': 'lucia', 'title': 'Vicki', 'base': None,
+     'combos': ['npc_clothes'], 'allowUnwritten': True,
+     'kits': [['0505c0fb', BASE],                                       # cropped tank (tanktopcropped_fr1_004)
+              ['c679fde8', BASE],                                       # jean shorts (shortsjeans_fr1_018)
+              ['2bef8f94', BASE],                                       # flip-flops (shoesflipflops_fr1_002)
+              ['cb5ba5db', BASE],                                       # pendant necklace (necklacependant_fr1_005)
+              ['4c8626cc', BASE],                                       # smart watch (watchsmart_fr1_000)
+              ['614a8cef', BASE]]},                                     # painted nails (fingernailsbeauty_fr1_000)
+    {'id': 'l-md-vicki-street', 'who': 'lucia', 'title': 'Vicki’s street look', 'base': None,
+     'combos': ['npc_clothes'], 'allowUnwritten': True,
+     'kits': [['f851c44b', BASE],                                       # casual tank (tanktopcasual_fr1_016)
+              ['f92ec956', BASE],                                       # jean shorts (shortsjeans_fr1_016)
+              ['2bef8f94', BASE],                                       # flip-flops (shoesflipflops_fr1_002)
+              ['25f7f467', BASE],                                       # beaded bracelet (braceletbeaded_fr1_001)
+              ['95291f3d', BASE],                                       # headband (bandanaheadband_fr1_000)
+              ['a617fc3f', BASE],                                       # pendant necklace (necklacependant_fr1_015)
+              ['222a479c', BASE]]},                                     # multi piercings (piercingsmulti_fr1_006)
+    {'id': 'l-md-vicki-beach', 'who': 'lucia', 'title': 'Vicki’s beach look', 'base': None,
+     'combos': ['npc_clothes'], 'allowUnwritten': True,              # without her dancer boots b9871841 (NOT_SHOWN, #263)
+     'kits': [['aa0bc8d2', BASE],                                       # bikini top (brabikini_fr1_002)
+              ['11a1bdcf', BASE],                                       # fishnet tights top (basetopstights_fr1_001)
+              ['18b3299a', BASE],                                       # fishnet tights bottom (basebottomstights_fr1_006)
+              ['54451fcd', BASE],                                       # swim undies (undiesswimming_fr1_002)
+              ['5981b546', BASE],                                       # pendant necklace (necklacependant_fr1_014)
+              ['222a479c', BASE]]},                                     # multi piercings (piercingsmulti_fr1_006)
 ]
 
 # ---- 1.54.0: costume looks (COSTUME LOOKS above). Pieces marked (try on) are tryonpieces.py's; (costume) a game

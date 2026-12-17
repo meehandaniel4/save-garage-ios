@@ -99,9 +99,10 @@ class Note(unittest.TestCase):
         d = L.LOOK_NOTES[('lucia', 'vicki')]
         note = d['note']
         self.assertEqual(d['tattoos'], frozenset())             # Vicki's own decals are not offered for removal
-        for s in ('Vicki', 'own skin', 'carry over', 'own look back', 'Light Blonde',
-                  'black', 'Barber', 'not tested'):
+        for s in ('Vicki', 'own skin', 'carry over', 'own look back', 'magenta',
+                  'black', 'not tested'):                        # 1.64.0: her own two-tone, no Light Blonde / Barber
             self.assertIn(s, note, s)
+        self.assertNotIn('Light Blonde', note)
         self.assertNotIn(chr(0x2014), note)
         self.assertNotIn(chr(0x2013), note)
         e = next(p for p in L.read(CL.save())['presets']['lucia'] if p['id'] == 'vicki')
@@ -116,7 +117,7 @@ class Note(unittest.TestCase):
             self.assertTrue(v, code)
             self.assertNotIn(chr(0x2014), v, code)
             self.assertNotIn(chr(0x2013), v, code)
-            for name in ('Vicki', 'Light Blonde'):          # stable across languages (Lucia is declined in some)
+            for name in ('Vicki', 'dari.anis'):              # stable across languages (Lucia is declined in some)
                 self.assertIn(name, v, (code, name))
 
 

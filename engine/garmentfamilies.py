@@ -7810,6 +7810,16 @@ for _h, _k, _c in (('4f08b5c2', 'L:armortorsomilitary_fr1_000:7daea743', 'Brown'
     if _h not in VARIANTS:
         FAMILIES[_k][6].append(_h)
         VARIANTS[_h] = [_k, _c, 'game', None, None, None]
+# 1.64.0 (ADDED BY HAND, put back after a regeneration): two more Military Body Armor colour slots a51741f8/92501c6a
+# (garment_s01_armortorsomilitary_mr1_000_006/007, joaat-verified) and the Lucia Classic Foam Slides colour d6c55241
+# (garment_s01_shoesflipflops_fr1_000_001_580), item-database slots the wardrobe did not offer (gamewardrobeitems
+# NOT_OFFERED); added to their model's family so the colours are offerable. Names the game's own (gamewardrobeitems).
+for _h, _k, _c in (('a51741f8', 'J:armortorsomilitary_mr1_000:7daea743', 'Brown'),
+                   ('92501c6a', 'J:armortorsomilitary_mr1_000:7daea743', 'Brown Camo'),
+                   ('d6c55241', 'L:shoesflipflops_fr1_000:085d4ff3', 'Slate Blue')):
+    if _h not in VARIANTS:
+        FAMILIES[_k][6].append(_h)
+        VARIANTS[_h] = [_k, _c, 'game', None, None, None]
 
 
 def family(h):

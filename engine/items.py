@@ -133,6 +133,17 @@ ONE BEARD ROW (1.58.0; olireed again: after adding a beard to Jason, the beard c
   (BEARD_SLOTS: facial hair, its colour, chest hair) is left out when Jason already holds a row at that slot or the same
   edit adds one ('barber_slot', 'leftOut'); the Barber (barber.py) replaces his row and the beard in his looks instead.
 
+ONE VEST ROW (1.64.0; lilchungus999 on Discord: body armour bought in a colour at Ammunation reverted to black, only
+  on a save edited with Unlock all clothing or Add everything)
+  The game keeps exactly one vest (body armour) at slotid_wardrobe_armor_torso and treats its colour as permanent
+  (player.py, issue #95): a new colour can't be bought over an existing vest without removing the old one first. The
+  vest's colours are OWNER_ONLY garments the Wardrobe adds one at a time. Picking more than one, or adding one over a
+  vest the character already has, wrote a second row at that one slot; the game then collapses the slot to the vest it
+  recognises (the black one, where nothing else says which), reverting a bought colour to black on the next load. So a
+  vest garment is left out ('vest_slot', 'leftOut') when the character already has one at the wardrobe armour slot or
+  the same edit queued one there; the colour the save has is kept. Remove body armour (World > armour) takes the vest
+  out so the player can buy a new colour in the game.
+
 SIZE
   Items may go up to money.item_cap: money.ITEM_HEADROOM (300) past money.ITEM_MAX (5,492, the most the game itself
   has written for one character, so the most known to load on a PS5; see money.py), or what the character has now
@@ -504,6 +515,7 @@ class _Plan:
         self.worn = frozenset()                                  # garments the outfit the character has on holds (WORN NOW)
         self.worn_left = []                                      # garments left out for that (WORN NOW)
         self.beard_left = []                                     # facial hair items left out (ONE BEARD ROW)
+        self.vest_left = []                                      # vest colours left out (ONE VEST ROW)
         self.styles = None                                       # the hairstyles the looks wear (Wardrobe adds only)
         self.hair_left = []                                      # hairstyles and hair colours left out (ONE HAIR ROW)
 
@@ -605,6 +617,14 @@ class _Plan:
         st = self.st
         return {r['slot'] for r in st.view['rows'] if r['list'] == 1 and r['parent_guid'] == st.wardrobe}
 
+    def _vest_at_wardrobe(self):
+        """Whether the character already holds a vest at the wardrobe armour slot, or this add has queued one there
+        (ONE VEST ROW): the game keeps exactly one vest at slotid_wardrobe_armor_torso and treats its colour as
+        permanent (player.py, issue #95), so a second one written there reverts the worn colour to black on load."""
+        st = self.st
+        return (any(r['slot'] == VEST_WORN_SLOT and r['item'] in VEST_GARMENTS for r in st.view['rows'])
+                or any(r['slot'] == VEST_WORN_SLOT and r['item'] in VEST_GARMENTS for r in self.rows))
+
     def wear(self, x):
         c, st = ITEMS[x], self.st
         if x in st.have or x in self.new_items:
@@ -613,6 +633,9 @@ class _Plan:
             self.worn_left.append(x)
             return 'worn_piece'
         slot = _h(c['s'])
+        if x in OWNER_ONLY and slot == VEST_WORN_SLOT and self._vest_at_wardrobe():
+            self.vest_left.append(x)                             # ONE VEST ROW: never a second vest at the wardrobe armour slot
+            return 'vest_slot'
         if self.who == 'jason' and c['l'] == 1 and slot in BEARD_SLOTS and (
                 slot in self.held_slots() or any(r['list'] == 1 and r['slot'] == slot for r in self.rows)):
             self.beard_left.append(x)                            # ONE BEARD ROW: never a second row at a barber slot of his
@@ -657,6 +680,8 @@ def worn_kits(b):
 
 HAIR_LEFT = {'lucia': 'Hair left out (Lucia), pick it in the Barber, which puts it on her looks too: %s',
              'jason': 'Hair left out (Jason), pick it in the Barber, which puts it on his looks too: %s'}
+VEST_LEFT = {'lucia': 'Body armour left out (Lucia), she already has a vest and the game keeps its colour; use Remove body armour under World first to pick a new colour in the game: %s',
+             'jason': 'Body armour left out (Jason), he already has a vest and the game keeps its colour; use Remove body armour under World first to pick a new colour in the game: %s'}
 
 
 def _hair_rows(entries):
@@ -1142,6 +1167,10 @@ def _left_out_log(plans):
                         % (NAME[who], ', '.join(_item_name(x) for x in p.beard_left)),
                         'from': '', 'to': len(p.beard_left), 'character': who, 'step': 'barber_slot',
                         'leftOut': len(p.beard_left), 'items': ['%08x' % x for x in p.beard_left]})
+        if p.vest_left:                                         # ONE VEST ROW
+            out.append({'what': 'items', 'label': VEST_LEFT[who] % ', '.join(_item_name(x) for x in p.vest_left),
+                        'from': '', 'to': len(p.vest_left), 'character': who, 'step': 'vest_slot',
+                        'leftOut': len(p.vest_left), 'items': ['%08x' % x for x in p.vest_left]})
     for who in sorted(plans, key=NTH.get):
         lo = plans[who].left_out
         if not lo:

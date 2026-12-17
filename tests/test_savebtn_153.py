@@ -156,7 +156,7 @@ class Api(unittest.TestCase):
 
     def test_a_draft_comes_back_after_a_restart_for_that_save_only(self):
         slot = self.open()
-        key = slot['draftKey']
+        key = app.scoped_draft_key(slot)       # #517: a file opened on its own keys by its bytes, so my edits resume
         draft = {'money': {'1:2': {'inv': 1, 'idx': 2, 'value': 500, 'newValue': 999}}, 'ammo': {}}
         self.assertEqual(self.call('POST', '/api/drafts', {'key': key, 'file': slot['file'], 'count': 1, 'draft': draft})[0], 200)
         self.assertTrue((self.data / 'drafts' / (key + '.json')).is_file())             # in the data folder
@@ -164,15 +164,16 @@ class Api(unittest.TestCase):
         self.stop(); self.start()
         again = self.open()
         self.assertNotEqual(again['dir'], slot['dir'])
-        self.assertEqual(again['draftKey'], key)
+        self.assertEqual(app.scoped_draft_key(again), key)
         st, out = self.call('GET', '/api/drafts?keys=' + key)
         self.assertEqual(st, 200)
         self.assertEqual(out['drafts'][key]['draft'], draft)
         self.assertIn('draftKey', self.call('GET', '/api/state')[1]['slots'][0])
         # a newer copy of the save (it changed in the game): another key, and the old draft isn't offered for it
         newer = self.open(cash=501)
-        self.assertNotEqual(newer['draftKey'], key)
-        self.assertEqual(self.call('GET', '/api/drafts?keys=%s,%s' % (key, newer['draftKey']))[1]['drafts'], {})
+        newer_key = app.scoped_draft_key(newer)
+        self.assertNotEqual(newer_key, key)
+        self.assertEqual(self.call('GET', '/api/drafts?keys=%s,%s' % (key, newer_key))[1]['drafts'], {})
         st, out = self.call('POST', '/api/drafts', {'key': key, 'draft': draft})
         self.assertEqual((st, out['error']), (409, 'bad_slot'))                          # only a save open now
         # Discard
@@ -182,7 +183,7 @@ class Api(unittest.TestCase):
 
     def test_a_draft_too_big_is_refused_before_it_is_read(self):
         slot = self.open()
-        st, out = self.call('POST', '/api/drafts', {'key': slot['draftKey'], 'draft': {'raw': {'x': 'y' * (2 * drafts.MAX_DRAFT + 1)}}})
+        st, out = self.call('POST', '/api/drafts', {'key': app.scoped_draft_key(slot), 'draft': {'raw': {'x': 'y' * (2 * drafts.MAX_DRAFT + 1)}}})
         self.assertEqual((st, out['error']), (409, 'draft_too_big'))
 
     def test_patch_for_a_save_that_is_not_open_is_said_before_any_job(self):
@@ -201,10 +202,11 @@ class Api(unittest.TestCase):
         for f, cash in ((a, 1), (b, 1)):
             f.mkdir()
             (f / 'SARC0001').write_bytes(test_platforms.money_jsav(cash=cash))
-        ka = app.read_slot('sdimg_SAVEDATASARC0001', a, standalone=True)['draftKey']
-        self.assertEqual(ka, app.read_slot('sdimg_SAVEDATASARC0001', b, standalone=True)['draftKey'])
+        # read_slot keys a save's bytes as draftBase; the draftKey folds in the download scope on top (scoped_draft_key)
+        ka = app.read_slot('sdimg_SAVEDATASARC0001', a, standalone=True)['draftBase']
+        self.assertEqual(ka, app.read_slot('sdimg_SAVEDATASARC0001', b, standalone=True)['draftBase'])
         (b / 'SARC0001').write_bytes(test_platforms.money_jsav(cash=2))
-        self.assertNotEqual(ka, app.read_slot('sdimg_SAVEDATASARC0001', b, standalone=True)['draftKey'])
+        self.assertNotEqual(ka, app.read_slot('sdimg_SAVEDATASARC0001', b, standalone=True)['draftBase'])
 
 
 # ------------------------------------------------------------------ the page: Save edits

@@ -1237,6 +1237,11 @@ def catalogue_check(car):
     rows = [(int(a, 16), int(b, 16), eq, q) for a, b, eq, q in car['rows']]
     if bad or any(it in g.TRACKER_ITEMS or sl == tslot for it, sl, _, _ in rows):
         raise _err('share_tracker')
+    # BOOST ON A VEHICLE WITH NO ENGINE (garage.py BOOST_CRASH_MODELS, nitrocrash-164): a shared code can't bring a
+    # nitrous/KERS boost onto the firetruck or wheelchair either -- the game crashes when one is called/spawned with it
+    # fitted. Refused as the add/parked/swap/upgrade paths do (mod_boost_crash), so no write path lets one through.
+    if mh in g.BOOST_CRASH_MODELS and any(w in g.BOOST_WORDS for w in words):
+        raise _err('mod_boost_crash')
     # PARTS FROM OTHER CARS IN A CODE (truckcode-160): another model's body part is kept where this model has its slot
     # and left out where it doesn't (other_parts), never a refusal of the whole car
     kept, skipped = other_parts(car)
@@ -1318,6 +1323,14 @@ def notes(car):
     if skipped:
         out.append({'kind': 'parts_skipped', 'count': len(skipped), 'why': 'no_slot', 'slots': _slot_labels(skipped),
                     'words': [x['word'] for x in skipped]})
+    # UNSAVED STATE (sharecodemodel-164, Discord threads SLED HOSS 1581183661271678986, Titan Marshall, weaponized v2):
+    # a code whose record is exactly the model's stock build carries no custom parts. A car built in the game but never
+    # saved to a garage first keeps the stock build on disk, so it shares as the plain base car and a player who
+    # expected their build is confused the code "looks fine". Said honestly on the import card, never a refusal.
+    stock = _base(mh, BASE_STOCK, 0)
+    if stock is not None and not kept \
+            and sorted(int(x, 16) for x in car['words']) == sorted(stock):
+        out.append({'kind': 'stock'})
     return out
 
 

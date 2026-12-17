@@ -190,7 +190,7 @@ class Page(unittest.TestCase):
     def test_bulk_buttons_leave_story_out(self):
         js = (ROOT / 'ui' / 'app.js').read_text(encoding='utf-8')
         self.assertIn("const wdBulkOK = e => (S.wd.story || !e.tg.includes('story')) && (S.wd.watch || !e.tg.includes('watch')) && !e.tg.includes('anycamo')\n"
-                      "    && !(e.k === 'piercing' && e.l === 1);", js)   # 1.55.0: and the camos for any gun; 1.57.0: and the shop's piercings
+                      "    && !(e.k === 'piercing' && e.l === 1) && e.s !== WD_VEST_SLOT;", js)   # 1.55.0: and the camos for any gun; 1.57.0: and the shop's piercings; 1.64.0: and a bought body armour vest
         add_all = re.search(r'function wdAddAll\(.*?\n  \}\n', js, re.S).group(0)
         clothing = re.search(r'function wdAddClothing\(.*?\n  \}\n', js, re.S).group(0)
         self.assertIn('wdBulkOK(e)', add_all)                # Add everything

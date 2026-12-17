@@ -36,6 +36,9 @@ INDEX = (ROOT / 'ui' / 'wardrobe' / 'index.js').read_text(encoding='utf-8')
 LANGS = ('ar', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'ru', 'tr', 'zh-CN', 'zh-TW')
 HEX = re.compile(r'^[0-9a-f]{8}$')
 GEN = [p for p in L.PRESETS.values() if p.get('gen')]
+# 1.64.0 (redneck17b-164): hand-added experimental looks carry 'gen' (served in the NPC list, marked never
+# console-tested) but are deliberate exceptions to the generated-catalogue whole-look invariants below.
+GEN_BUILT = [p for p in GEN if (p['who'], p['id']) not in L.EXPERIMENTAL_IDS]
 # the hand-made looks of 1.57.0 (charlooksdata.PRESETS): never regenerated, renamed or replaced by a generated one
 HAND = ['cs_mandy', 'cs_vicki', 'player_story000_00', 'cs_andrea', 'cs_andy', 'cs_annabelle', 'cs_bailey', 'cs_briana',
         'cs_hotel_widow', 'cs_jaylah', 'cs_tal_sr', 'cs_valentina', 'player_story000_01', 'cs_andres_deleon', 'cs_billy',
@@ -119,7 +122,7 @@ class Data(unittest.TestCase):
         """Every look has a head set, brows, a hairstyle with a colour (lashes on Lucia's side), and an outfit; a 'cast'
         look has hands and feet, a 'people' look no body (the player's own stays); one head per look (two head items of
         one head set at most), every kit in the game's form."""
-        for p in GEN:
+        for p in GEN_BUILT:                              # 1.64.0: not the hand-added experimental looks (no outfit)
             who = p['who']
             for g in ('face', 'hair', 'body', 'outfit'):
                 for k, s in p[g]:
@@ -147,8 +150,10 @@ class Data(unittest.TestCase):
         for who in L.WHO:
             seen = {}
             for (w, pid), p in L.PRESETS.items():
-                if w != who or pid == 'own' or p.get('src') == 'story' or p.get('community') or pid in NPC.SHARED:
-                    continue                     # 1.62.0: SHARED, told apart by their kits (test_gangpeds_162)
+                if (w != who or pid == 'own' or p.get('src') == 'story' or p.get('community') or pid in NPC.SHARED
+                        or (w, pid) in L.EXPERIMENTAL_IDS):
+                    continue                     # 1.62.0: SHARED, told apart by their kits (test_gangpeds_162); 1.64.0:
+                    # the hand-added experimental looks (redneck17b-164) may share a head, told apart the same way
                 for k, _ in p['face']:
                     if role(who, k) == 'head' and k not in C.OWN[who]:
                         self.assertNotIn(k, seen, (pid, seen.get(k)))
@@ -500,19 +505,23 @@ class GameData(unittest.TestCase):
             by_name[m] = '%08x' % N.joaat(m)
             res[by_name[m]] = '%x' % by_model[str(N.joaat(m))]['resource']
         fill = {k for w in N.FILL.values() for ks in w.values() for k in ks}
-        for p in GEN:
+        for p in GEN_BUILT:                              # 1.64.0: the hand-added experimental looks are not from ped data
             jo = p['model'][2:] if p['model'].startswith('0x') else by_name[p['model']]
             vs = data[res[jo]]
             have = {it['item'] for v in vs for it in v['items']}
-            # 1.61.0 (bones): a bald character's look keeps the player's own hair (gen_charlooksnpc BALD, OWN_HAIR)
-            own = set(N.OWN_HAIR[p['who']]) if p['model'] in N.BALD else set()
+            # 1.61.0 (bones): a bald character's look keeps the player's own hair (gen_charlooksnpc BALD, OWN_HAIR);
+            # 1.64.0 (npcadds): a BIGBODY face-only look does the same when its data has no hairstyle (Francisco Delgado)
+            own = set(N.OWN_HAIR[p['who']]) if p['model'] in N.BALD | N.BIGBODY else set()
             for g in ('face', 'hair', 'body', 'outfit'):
                 self.assertFalse([k for k, _ in p[g] if k not in have and k not in fill | own], (p['id'], g))
             # no beard or stubble of Jason's that isn't the character's own (GitHub #312)
             self.assertFalse([k for k, _ in p['face'] if int(k, 16) in L._BEARD and k not in have], p['id'])
             kinds = G.classify(vs, {})
             fits = {f for _, i, _, f in N.heads(vs, kinds) if i in {k for k, _ in p['face']}}
-            self.assertEqual(fits, {'fr1' if p['who'] == 'lucia' else 'mr1'}, p['id'])
+            # 1.64.0 (npcadds): a BIGBODY look is a bigger-body (mb1/fb1) head on the player's body, face and hair only
+            expect = ({'mb1'} if p['who'] == 'jason' else {'fb1'}) if p['model'] in N.BIGBODY else \
+                {'fr1' if p['who'] == 'lucia' else 'mr1'}
+            self.assertEqual(fits, expect, p['id'])
 
     def test_generated_up_to_date(self):
         r = subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'gen_charlooksnpc.py')] + GEN_ARGS + ['--check'],

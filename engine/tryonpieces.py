@@ -125,6 +125,26 @@ TRY-ON KITS (1.57.0, experimental, not tested on a PS5; dev_scratch findings wea
   All get the car trunk tip (KIT_TIP): pieces made for other characters can be swapped for the character's own after a
   load, and masks of that kind stayed on when the outfit was worn from the car trunk (owner's PS5, 7 Dec 2026).
 
+CHARACTER CHAINS (1.64.0, experimental, not tested on a PS5; Discord #general thread 1577318283181301924, itsmimibb and
+others wanting "the Roxy / Bae-Luxe chain", the owner's wishlist "big chains / Kodak chain"; CHAIN_IDS below)
+  Five named character chains other characters wear, each a necklace made for a player body (fr1 or mr1), added as a
+  try-on neck piece in Jewellery, exactly like the riviere necklaces above. They are not in the item database, the
+  catalogue, a garment family or any outfit, so the bulk adds never see them; an outfit holding one is written only
+  through the outfit's "Allow pieces the game hasn't given" (allowUnwritten), and on the other character it is refused
+  as not_compatible. Unlike the riviere kits their item ids and drawables come from the characters' own game ped data
+  (gamefiles/work/npc152 and npcreskin157_vars), not GTA VI Explorer, so their note says so (note(), src 'ped'); three
+  carry a cs_<character>_ drawable prefix, their model kept as the clean <type>_<body>_<number> stem:
+   * Roxy's Chain (Silver), a1f5ca2e, necklacefestoon_fr1_000 (cs_roxy_...), Lucia
+   * Roxy's Chain (Gold),   10591fb9, necklacependant_fr1_000 (cs_roxy_...), Lucia
+   * Bae-Luxe Chain,        d59862c3, necklacependant_fr1_000 (cs_nastydimez_baelux_...), Lucia
+   * Sexyy Red's Chain,     feaf853e, necklacependant_fr1_068, Lucia
+   * Boobie Ike's Chain,    9f6df893, necklacechain_mr1_002, Jason
+  Kodak's chain (958612ae) is not here: it is already wearable, as a piece of the Kodak character look (charlooks
+  LOOK_PIECES, test_kodakchain_160). Raymond's chain (a5431c7e, u_m_m_tower_able_necklacependant_mo1_000) is not here
+  either: its model is the mo1 ambient body, not a player body (mr1/fr1), so a try-on piece of it would be refused as
+  not_compatible on both leads; it is named in garmentnames (NPC-only) so a save that holds it reads with a name.
+  All get the car trunk tip, as the riviere necklaces do.
+
 SECURITY GUARD UNIFORM (1.57.0, experimental, not tested on a console; Discord feature requests, thread
 1580552543149359214: "the private security outfit ... the one from the port area in Vice City", for Lucia and Jason)
   The game's security guards are their own ped models, one for each body: s_m_x_aa_securityguard_00 (mr1, Jason's)
@@ -167,13 +187,13 @@ _TANK = ['air tank', 'scuba tank', 'oxygen tank', 'tank', 'scuba', 'diving', 'di
 
 
 def _p(id, who, cat, name, model, drawable, what, words, internal=None, colour=None, rgb=None, fam=None, worn=(),
-       trunk=False, state=BASE, sub=None, dropped=False, offered=True, noshow=None):
+       trunk=False, state=BASE, sub=None, dropped=False, offered=True, noshow=None, src=None):
     if sub is None and cat == 'hats' and model.startswith('masks'):
         sub = 'masks'                                   # 1.55.0: Hats & masks > Masks, with the catalogue's masks
     return {'id': id, 'who': who, 'cat': cat, 'name': name, 'model': model, 'drawable': drawable, 'internal': internal,
             'colour': colour, 'rgb': rgb, 'fam': fam or '%s:%s' % ('J' if who == 'jason' else 'L', model),
             'worn': list(worn), 'trunk': trunk, 'state': state, 'what': what, 'words': list(words), 'sub': sub,
-            'dropped': dropped, 'offered': offered, 'noshow': noshow}
+            'dropped': dropped, 'offered': offered, 'noshow': noshow, 'src': src}
 
 
 def _bag(id, who, kind, colour, rgb=None, worn=(), internal=None):
@@ -973,6 +993,29 @@ PIECES = [
     _kit('6a3c1d47', 'lucia', 'riviere2_l', 'silver'),
 ]
 PIECES += SECURITY                                       # 1.57.0: the security guard uniform
+
+# ---------------------------------------------------------------- CHARACTER CHAINS (1.64.0, module docstring)
+_CHAIN = ['chain', 'necklace', 'pendant', 'jewellery', 'jewelry', 'bling']
+CHAINS = [
+    _p('a1f5ca2e', 'lucia', 'jewellery', "Roxy's Chain (Silver)", 'necklacefestoon_fr1_000',
+       'cs_roxy_necklacefestoon_fr1_000_large_ws04_full', "A large silver chain necklace Roxy wears, no shop sells it",
+       _CHAIN + ['roxy', 'silver', 'festoon', 'roxanne rashad', 'nasty dimez'], worn=['Roxy'], trunk=True, sub='neck', src='ped'),
+    # Roxy Gold and Bae-Luxe are both necklacependant_fr1_000: one family, two named variants (as riviere gold/silver)
+    _p('10591fb9', 'lucia', 'jewellery', "Roxy's Chain (Gold)", 'necklacependant_fr1_000',
+       'cs_roxy_necklacependant_fr1_000_large_ws04_full', "A large gold pendant chain Roxy wears, no shop sells it",
+       _CHAIN + ['roxy', 'gold', 'roxanne rashad', 'nasty dimez'], worn=['Roxy'], trunk=True, sub='neck', src='ped'),
+    _p('d59862c3', 'lucia', 'jewellery', 'Bae-Luxe Chain', 'necklacependant_fr1_000',
+       'cs_nastydimez_baelux_necklacependant_fr1_000_regular_ws02_full', "Bae-Luxe's pendant chain, no shop sells it",
+       _CHAIN + ['bae-luxe', 'baeluxe', 'bae luxe', 'nasty dimez'], worn=['Bae-Luxe'], trunk=True, sub='neck', src='ped'),
+    _p('feaf853e', 'lucia', 'jewellery', "Sexyy Red's Chain", 'necklacependant_fr1_068',
+       'necklacependant_fr1_068_large_ws01_full', "Sexyy Red's large pendant chain, no shop sells it",
+       _CHAIN + ['sexyy red', 'sexy red'], worn=['Sexyy Red'], trunk=True, sub='neck', src='ped'),
+    _p('9f6df893', 'jason', 'jewellery', "Boobie Ike's Chain", 'necklacechain_mr1_002',
+       'necklacechain_mr1_002_large_ws04_full', "Boobie Ike's large chain necklace, no shop sells it",
+       _CHAIN + ['boobie ike', 'boobie', 'ike'], worn=['Boobie Ike'], trunk=True, sub='neck', src='ped'),
+]
+PIECES += CHAINS                                         # 1.64.0: the requested character chains
+CHAIN_IDS = frozenset(p['id'] for p in CHAINS)
 BY_ID = {p['id']: p for p in PIECES}
 TRUNK = frozenset(int(p['id'], 16) for p in PIECES if p['trunk'])
 DROPPED_OK = frozenset(int(p['id'], 16) for p in PIECES if p['dropped'])   # MASKS: the PS5's dropped masks
@@ -983,12 +1026,20 @@ NOT_SHOWN_NOTE = ('Not offered any more: the game doesn’t show it on Lucia. On
                   'with it on, worn directly and from the car trunk alike. Pick one of her own shoes instead.')
 _WHO = {'jason': 'Jason', 'lucia': 'Lucia'}
 # 1.57.0 (GitHub #297, NOT SHOWN ON XBOX in the module docstring): pieces still offered that a player's console test
-# showed the game doesn't show on the character. {id: the console}. The Outfit editor refuses them in every outfit, even
-# one that allows pieces the game hasn't given ('not_shown', a hard refusal like hides_outfit), and the pickers flag
-# them "Won't show in the game" with NO_SHOW_NOTE's reason (outfiteditor read() 'noShow')
+# showed the game doesn't show on the character. {id: the console}. The only reason so far is 'xbox': a single Xbox
+# player test (xlukesmashx-dot). Until 1.64.0 the Outfit editor refused these in every outfit on every platform, even
+# one that allows pieces the game hasn't given ('not_shown', a hard refusal like hides_outfit).
+# 1.64.0 (GitHub #297, noshow-164): an 'xbox'-only reason is platform-gated. A PS5 keeps pieces an Xbox strips, so on a
+# PS5 or a save of unknown/PS5-default platform the piece is let through the outfit's own experimental switch
+# (allowUnwritten) like any other try-on piece the game hasn't given, written through the same verify/round-trip guards;
+# it stays refused on Xbox, and a reason other than 'xbox' (none today) stays refused on every platform. NO_SHOW_XBOX_INT
+# is the ids whose reason is exactly 'xbox' (the ones a non-Xbox target may relax). The pickers still flag them "Won't
+# show in the game" with NO_SHOW_NOTE's reason (outfiteditor read() 'noShow'); on a non-Xbox save the picker treats them
+# as an unverified try-on piece the experimental switch can allow.
 NO_SHOW = {p['id']: p['noshow'] for p in PIECES if p['noshow']}
 NO_SHOW_IDS = {w: sorted(p['id'] for p in PIECES if p['noshow'] and p['who'] == w) for w in ('jason', 'lucia')}
 NO_SHOW_INT = frozenset(int(g, 16) for g in NO_SHOW)
+NO_SHOW_XBOX_INT = frozenset(int(g, 16) for g, v in NO_SHOW.items() if v == 'xbox')
 NO_SHOW_NOTE = ('Doesn’t show on Xbox (player test): on an Xbox (GitHub #297) the game never showed it on Jason, so the '
                 'Outfit editor refuses it. Wear the Mascot outfit’s own piece instead.')
 
@@ -1060,6 +1111,9 @@ def note(p):
     elif p['dropped']:
         out.append('Item id found by its internal name, a colour no shop sells; a PS5 dropped it from %s’s wardrobe after '
                    'loading a save that gave it, so it may not stay on. Not tested in an outfit on a PS5.' % who)
+    elif p['src'] == 'ped':
+        out.append('Item id from the character’s own game ped data; other characters only wear it, and the game drops ids '
+                   'from other characters’ wardrobes, so it may not stay on. Not tested on a PS5.')
     else:
         out.append('Item id from GTA VI Explorer, which lists it for other characters only, none in %s’s wardrobe; the game '
                    'drops ids from other characters’ wardrobes, so it may not stay on. Not tested on a PS5.' % who)

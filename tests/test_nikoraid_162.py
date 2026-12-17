@@ -254,7 +254,7 @@ class Page(unittest.TestCase):
         off unless ticked, carried with the pick ('addPieces') and kept for the next pick of such a look."""
         self.assertIn("const clAddP = p => !!(p?.addPieces && typeof p.addPieces.kits === 'string' && p.addPieces.kits);", APP)
         self.assertIn('data-cl-addpieces data-who="${who}"', APP)
-        self.assertIn('${wholeNote}${clAddPiecesHtml(who, picked, pick, on)}${clOwnSkinHtml(who, list, pick, on)}</fieldset>', APP)
+        self.assertIn('${wholeNote}${clAddPiecesHtml(who, picked, pick, on)}${clOwnSkinHtml(who, list, pick, on)}${clRedrawHtml(who, list, pick, on)}</fieldset>', APP)
         self.assertIn("if (el.dataset.clAddpieces !== undefined && el.type === 'checkbox') onCharLooksAddPieces(el);", APP)
         self.assertIn("...(v.addPieces === true ? {addPieces: true} : {})", APP)
         self.assertEqual(APP.count("...(pk.addPieces ? {addPieces: true} : {})"), 2)

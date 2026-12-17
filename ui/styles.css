@@ -2796,10 +2796,20 @@ button.w3e-wpic { cursor: pointer; }
    then the Character looks card, always open; the old places keep a link to it (bsLink) */
 .bs-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sg-space-2) var(--sg-space-3); margin-block: var(--sg-space-3); }
 .bs-sec { display: grid; gap: var(--sg-space-3); }
-.bs-sec > .cl-sliders { margin: 0; }
+.bs-sec .cl-sliders { margin: 0; }
 .bs-code { padding: .75rem 1rem; border: 1px solid var(--sg-line-2); border-radius: var(--sg-radius-md); background: var(--sg-surface-1); }
 .bs-code .cl-sl-share { margin: 0; }
 .bs-code .note { margin: .5rem 0 0; }
+/* the 3D preview and the sliders (GitHub #465, sliderdock-164). Stacked by default (the preview above the sliders, as
+   before). Once the preview is open, a wide screen docks it to the side as a position:sticky column so the figure
+   stays in view and updates live while the sliders below are dragged; a narrow screen keeps the stacked fallback. */
+.bs-grid { display: grid; gap: var(--sg-space-3); align-items: start; }
+.bs-grid > .bs-3d { margin: 0; }
+@media (min-width: 64rem) {
+  .bs-grid.is-docked { grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); }
+  .bs-grid.is-docked > .bs-3d { grid-column: 2; grid-row: 1; position: sticky; top: var(--sg-space-3); align-self: start; max-height: calc(100vh - 2 * var(--sg-space-3)); overflow: auto; }
+  .bs-grid.is-docked > .cl-sliders { grid-column: 1; grid-row: 1; }
+}
 @media (max-width: 600px) {
   .ns-who { grid-template-columns: minmax(0, 1fr); }
   .ns-who-card { min-block-size: 4.25rem; }
@@ -3625,6 +3635,9 @@ a.mast-pill { text-decoration: none; }
 .vip-pick { display: grid; gap: var(--sg-space-2); padding-block-start: var(--sg-space-4); border-block-start: 1px solid var(--sg-line); }
 .vip-pick > * { margin: 0; min-width: 0; }
 .vip-text { color: var(--sg-text-2); font-size: var(--sg-text-small); max-width: var(--sg-measure); }
+/* Custom Roles, under VIP: a third way to support, the same quiet treatment, set apart by its own hairline */
+.roles-pick { display: grid; gap: var(--sg-space-2); padding-block-start: var(--sg-space-4); border-block-start: 1px solid var(--sg-line); }
+.roles-pick > * { margin: 0; min-width: 0; }
 /* the occasional, dismissible line on the Edit home: quiet, nothing lit, and it blocks nothing */
 .support-nudge { display: flex; align-items: center; gap: var(--sg-space-3); flex-wrap: wrap; margin-block-end: var(--sg-space-4); padding: var(--sg-space-3) var(--sg-space-4); border: 1px solid var(--sg-line); border-radius: var(--sg-radius-lg); background: var(--sg-surface-2); }
 .support-nudge .porthole.heart { flex: none; width: 2.25rem; height: 2.25rem; }

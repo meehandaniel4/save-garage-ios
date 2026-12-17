@@ -153,8 +153,8 @@ class Source(unittest.TestCase):
         self.assertIn(f'{BUTTON}</a>', help_tips)
 
     def test_the_vip_link_counts_as_following_a_tip(self):
-        self.assertIn("if (a === 'tip' || a === 'vip') {", APP)
-        h = cut(APP, "if (a === 'tip' || a === 'vip') {", "if (b.tagName === 'A') return;")
+        self.assertIn("if (a === 'tip' || a === 'vip' || a === 'roles') {", APP)
+        h = cut(APP, "if (a === 'tip' || a === 'vip' || a === 'roles') {", "if (b.tagName === 'A') return;")
         self.assertIn('supportSeen();', h)
         self.assertIn("if (b.closest('dialog')) setTimeout(supportClose);", h)
 

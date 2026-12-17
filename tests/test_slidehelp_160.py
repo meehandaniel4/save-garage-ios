@@ -3,7 +3,9 @@
 (clSliders in ui/app.js) says what each slider changes in the game and what its ends mean:
 - every named slider in engine/bodysliders.json has a line in CL_SL_HELP, and the amounts that line names are the
   slider's own (its lowest and highest), so nothing is said about an end the slider doesn't have;
-- the sliders the game doesn't name ("Other: control <hex>") get the neutral CL_SL_CONTROL line, no guessed effect;
+- the three sliders the game showed only as a hash ("Other: control <hex>") are named now (their control names,
+  joaat-checked against the old hashes), so every slider has a CL_SL_HELP line; CL_SL_CONTROL stays as the fallback
+  for a slider still shown as a control hash, with no guessed effect;
 - each row's line is under it (class cl-sl-d, its id the slider's aria-describedby) and is the title of the slider and
   its label, in the chosen language (T); on a narrow screen it is only hidden from sight, so screen readers keep it;
 - one line above the list explains the scale (CL_SL_SCALE), and the "Extreme values" note stays;
@@ -53,8 +55,8 @@ def amounts(text):
 
 class Table(unittest.TestCase):
     def test_every_named_slider_is_explained(self):
-        self.assertEqual(len(NAMED), 32)
-        self.assertEqual(len(CONTROLS), 3)
+        self.assertEqual(len(NAMED), 35)
+        self.assertEqual(len(CONTROLS), 0)
         self.assertEqual(sorted(HELP), sorted(s['name'] for s in NAMED))     # no more, no less
 
     def test_the_ends_are_the_sliders_own(self):
@@ -175,7 +177,7 @@ class Languages(unittest.TestCase):
     def test_every_language(self):
         self.assertEqual(len(LANGS), 15)
         keys = self.keys()
-        self.assertEqual(len(set(keys)), 34)
+        self.assertEqual(len(set(keys)), 37)
         self.assertIn('Makes the stomach slimmer (−{0}) or rounder ({1}).', keys)
         self.assertIn('{0} leaves that part as the body already is; minus makes it smaller, thinner or lower, plus bigger, fuller or higher; Muscle goes from {1} to {2}.', keys)
         for code, d in LANGS.items():

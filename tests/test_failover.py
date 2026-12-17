@@ -718,6 +718,7 @@ class PreflightReachable(unittest.TestCase):
         class R:
             def __init__(self, ok):
                 self.ok = ok
+                self.key = None     # a signed-out GarlicSaves stand-in; own_first_now reads G.key when a worker is present
 
             def reachable(self):
                 return self.ok

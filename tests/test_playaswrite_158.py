@@ -293,7 +293,7 @@ class Words(unittest.TestCase):
         so a look, nails or a bank cleanup alone go to the engine."""
         i = APP.index('const draftList = d => (')
         sent = set(re.findall(r'\{([a-zA-Z]+): ', APP[i:APP.index('\n  // the Completion parts', i)]))
-        sent -= {'items', 'removeItems', 'add', 'remove', 'bankRows', 'characters', 'experimental'}
+        sent -= {'items', 'removeItems', 'add', 'remove', 'bankRows', 'characters', 'experimental', 'force'}
         j = APP.index('const none = !d.money.length', APP.index('function saveSlot('))
         none = APP[j:APP.index(';', APP.index('!d.mmChar', j))]
         for k in sorted(sent | {'items', 'removeItems'}):

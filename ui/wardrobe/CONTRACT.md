@@ -87,6 +87,7 @@ version query (`new URL(import.meta.url).search`).
 | `esc(s)` | HTML escape |
 | `lang()` | the page language code ('en', 'ar', ...) |
 | `experimental()` | the Wardrobe's Experimental options switch |
+| `platform()` | the platform this save is for: `'xbox'` (opened as an Xbox save, or the Xbox cloud console chosen on Windows), else its source (`'ps5'` by default). The Write sheet warns, only on Xbox, that the Xbox game may drop an outfit holding an experimental / non-wardrobe piece on load, while a PS5 keeps it (xboxwarn-164) |
 | `models3d()` | the page's 3D state: `{assets: {base}, manifest, sameSite?, failed?, error?}` or null; `manifest` is app.js m3dManifest's parsed object (chars, items[who][id], looks, thumbs, backdrops, hd) |
 | `loadModels3d()` | loads it when missing (`GET /api/models3d`, then the assets' manifest.json); the page redraws when done, which reaches the editor as `host:update` |
 | `viewerModule()` | Promise of ui/viewer3d.js (the page's one copy, guard and game rooms set) |
@@ -590,7 +591,7 @@ breaks a caller.
              "item:fav", "item:select", "viewer:pick", "viewer:ready", "viewer:progress", "viewer:lost", "camera:change",
              "light:change", "photo:open", "photo:close", "quality:change", "look:wear", "check:result", "write:request",
              "write:done", "share:open", "toast", "announce", "error"],
-  "host": ["contract", "version", "demo", "file", "who", "api", "T", "esc", "lang", "experimental", "models3d", "loadModels3d",
+  "host": ["contract", "version", "demo", "file", "who", "api", "T", "esc", "lang", "experimental", "platform", "models3d", "loadModels3d",
            "viewerModule", "quality", "setQuality", "guard", "toast", "outfitEditor", "editorDraft", "stageSlot", "lastCheck", "outfitSlots", "lost",
            "charLooks", "useCharLook", "goTo", "close", "npcLook", "pickModel", "wearNow", "wornNow", "takeEdit"],
   "strings": ["Try the new Wardrobe (preview)",
@@ -660,7 +661,8 @@ breaks a caller.
   - words: dev_scratch/i18n/delta_158_wdx_polish.py.
 
 - Contract 1, wdx-studio-157 (the studio pass, additions only): viewer.js's standing pose, "Arms out" switch, clothes
-  inset, still picture and contact shadows; private files viewer-stances.js and viewer-still.js; lighting.js's neutral
+  inset, still picture and contact shadows; private file viewer-still.js and viewer-stances.js (the standing poses; since
+  1.64.0 also shared by the editor's Body sliders 3D preview, slideranim-164); lighting.js's neutral
   mood as the studio (RIGS `studio`, `tone`); ui/viewer3d.js's Viewer `setStance`, `studioEnv`, `drawHook`, and
   `changedAt` (set by `render()`). Words: dev_scratch/i18n/delta_158_wdx_studio.py.
 
@@ -753,7 +755,8 @@ breaks a caller.
     camera bar is one dock at the floor: Camera presets (`data-wdx-cam-menu`, the seven presets with their keys and turn
     and zoom in `data-wdx-cam-pop`), then Turntable, Idle animation (`data-wdx-idle`), Arms out and Reset view. The
     stage is one of the page's night places on the light theme (ui/appearance.css), so its tools read on the dark booth.
-  - Idle animation (lane A, private file viewer-idle.js): breathing, a weight shift (the thighs turn back, so the feet
+  - Idle animation (lane A, viewer-idle.js; since 1.64.0 also shared by the editor's Body sliders 3D preview,
+    slideranim-164): breathing, a weight shift (the thighs turn back, so the feet
     stay planted), the head and arms moving a little, built over the standing pose; skinned clothes follow their bones,
     grafted bones turn as the body's, strand hair and loose pieces follow their bone. No blink: the export's eyelids
     are not rigged. On by default (`ctx.prefs` 'idle'; off by default on a software graphics driver), off with

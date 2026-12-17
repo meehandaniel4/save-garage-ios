@@ -261,7 +261,7 @@ class TheSaveEditsCard(unittest.TestCase):
         self.assertIn(KEYS[2], body)
         # every number the page writes into a trunk stays 1 to 99 (the engine's rule for rows the save doesn't hold)
         act = JS[JS.index('  function gaTrunkAct(b) {'):JS.index('  function panelGarage(s) {')]
-        self.assertEqual(act.count('Math.max(1, Math.min(qtyMax'), 8)
+        self.assertEqual(act.count('Math.max(1, Math.min(qtyMax'), 9)
 
     def test_every_new_text_in_every_language(self):
         files = sorted((ROOT / 'ui' / 'i18n').glob('*.json'))

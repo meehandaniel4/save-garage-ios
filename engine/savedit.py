@@ -520,6 +520,10 @@ def _apply(b, edits, items0):
         import weaponunlocks                         # their unlock state to the owned one, 15 (PS5-confirmed by Necrul)
         b, vlog = _step('fixVariants', weaponunlocks.apply, b, edits['fixVariants'])
         log += vlog
+    if edits.get('giveTools'):
+        import givetools
+        b, tlog = _step('giveTools', givetools.apply, b, edits['giveTools'])
+        log += tlog
     if edits.get('consumables'):                     # Lucia's and Jason's consumables, to the most a character carries (issue #44)
         import consumables
         b, clog = _step('consumables', consumables.apply, b, edits['consumables'])

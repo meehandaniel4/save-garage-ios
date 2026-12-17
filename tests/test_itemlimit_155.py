@@ -162,7 +162,7 @@ class Page(unittest.TestCase):
                       % json.dumps(M.item_detail('lucia', 5492, 400)))
         self.assertEqual(out['why'], 'Lucia has 5,492 items. This edit adds 400, and Save Garage writes at most 5,792 for her. '
                                      'To make room, remove owned clothing she doesn’t use (Wardrobe and gear, Tools & hair), take items out from under her guns (Weapon parts, What this gun has in this save), or pick fewer items.')
-        self.assertEqual((out['title'], out['fix']['go']), ('There isn’t room in the inventory', {'tab': 'wardrobe', 'wd': 'tools'}))
+        self.assertEqual((out['title'], out['fix']['go']), ('This is past Save Garage’s safe item limit', {'tab': 'wardrobe', 'wd': 'tools'}))
 
     def test_translated(self):
         langs = ['de', 'nl', 'fr', 'es', 'pt-BR', 'it', 'pl', 'ru', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW', 'tr']
@@ -171,7 +171,7 @@ class Page(unittest.TestCase):
                 'These picks add {0}, and Save Garage writes at most {1} for her.',
                 'To make room, remove owned clothing she doesn’t use (Wardrobe and gear, Tools & hair), take items out from under her guns (Weapon parts, What this gun has in this save), or pick fewer items.',
                 'To make room, remove owned clothing he doesn’t use (Wardrobe and gear, Tools & hair), take items out from under his guns (Weapon parts, What this gun has in this save), or pick fewer items.',
-                'There isn’t room in the inventory', 'Open Tools & hair',
+                'This is past Save Garage’s safe item limit', 'Open Tools & hair',
                 'Inventory slots (Lucia), past the {0} a PS5 save is known to have loaded (experimental)']
         for code in langs:
             d = json.loads((ROOT / 'ui' / 'i18n' / ('%s.json' % code)).read_text(encoding='utf-8'))

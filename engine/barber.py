@@ -998,8 +998,10 @@ def _apply_picks(b, picks):
         plans[who] = _plan_looks(lt0, who, ps)
     lt = _write_looks(lt0, plans)
     _verify_looks(lt0, lt, plans)
-    # 1.62.0 (vickihair-162, HAIR FROM A CHARACTER LOOK): a hair colour also gives a look's hair entry still at the
-    # fixed tint 255, so the colour shows (charlooks.hair_tints checks its own change)
+    # 1.62.0 (vickihair-162, HAIR FROM A CHARACTER LOOK): a hair colour also gave a look's hair entry still at the
+    # fixed tint 255, so the colour showed. 1.64.0 (vickihair-164): charlooks.HAIR_TINT is now empty (Vicki's bun draws
+    # its own magenta/black two-tone at tint 0; forcing 255 showed the wrong Light Blonde), so hair_tints returns no
+    # change and this step is inert - kept as generic machinery should another hair ever need it.
     import charlooks as CL                            # here: charlooks imports this module
     tint = {}
     for who, ps in by_who.items():

@@ -575,16 +575,17 @@ class InTheBrowser(unittest.TestCase):
         self.assertEqual(o['title'], 'Display')
         self.assertTrue(o['describedby'])
         self.assertEqual(o['focus'], 'ap-theme:dark')              # focus starts on the chosen theme
-        self.assertEqual(o['legends'], ['Theme', 'Text size'])
+        # the colour themes (ui/themes.css, tests/test_themes.py) sit between the two; Custom's colours are hidden until chosen
+        self.assertEqual(o['legends'], ['Theme', 'Colour theme', 'Custom colours', 'Text size'])
         self.assertEqual([t['value'] for t in o['themes']], THEMES)
         self.assertTrue(all(t['desc'] for t in o['themes']))
         self.assertEqual([s['value'] for s in o['sizes']], SIZES)
         self.assertEqual(o['status'], 'polite')
         self.assertEqual(k['afterArrow']['theme'], 'light')       # arrow keys choose, at once
         self.assertEqual(k['announced'], 'Light')
-        self.assertEqual(k['tabOrder'], ['ap-size:100', 'ap-reset', 'ap-close', 'ap-theme:light', 'ap-size:100'])   # Tab stays in the dialog
-        self.assertEqual(k['shiftTab'], 'ap-theme:light')
-        self.assertEqual(k['shiftTab2'], 'ap-close')
+        self.assertEqual(k['tabOrder'], ['ap-palette:original', 'ap-size:100', 'ap-reset', 'ap-close', 'ap-theme:light'])   # Tab stays in the dialog
+        self.assertEqual(k['shiftTab'], 'ap-close')
+        self.assertEqual(k['shiftTab2'], 'ap-reset')
         self.assertEqual(k['afterSizeArrows']['size'], '150')     # the same in the sizes
         self.assertEqual(k['afterSizeArrows']['rootPx'], 24)
         self.assertEqual(k['sizeAnnounced'], '150%')

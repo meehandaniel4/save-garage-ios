@@ -70,7 +70,9 @@ class Looks(unittest.TestCase):
                 refused = code_of(lambda: X.check(b, edit(lk, allow=False)))
                 if lk.get('allowUnwritten'):
                     self.assertIn(refused, ('unowned_garment', 'unverified_garment'))
-                    self.assertTrue({'costume_piece', 'costume_mix', 'costume_plus', 'try_on'} & set(lk['combos']))
+                    # a costume/try-on piece away from its outfit, the SWAT/tactical armour (1.64.0, tactical_kit), or
+                    # an NPC garment (1.64.0, npc_clothes: Vicki's own clothes)
+                    self.assertTrue({'costume_piece', 'costume_mix', 'costume_plus', 'try_on', 'tactical_kit', 'npc_clothes'} & set(lk['combos']))
                 else:
                     self.assertIsNone(refused)
 

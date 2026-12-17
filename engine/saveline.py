@@ -110,7 +110,8 @@ def curl_fetch(url, timeout=TIMEOUT):
     cmd = [curl, '-q', '-sS'] + garlic.revoke_args(curl) + ['-m', str(timeout), '--connect-timeout', str(CONNECT_TIMEOUT),
                                                             '-o', '-'] + list(garlic.ANSWER_ARGS) + [url]
     try:
-        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout + 5, creationflags=NOWIN)
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout + 5, creationflags=NOWIN,
+                           env=garlic.curl_env())
     except (subprocess.SubprocessError, OSError) as e:
         raise LineDown(type(e).__name__)
     if garlic.curl_exit(r.returncode, r.stdout, cmd) != 0:       # an exit 43 after a whole answer is that answer
@@ -130,7 +131,8 @@ def curl_transport(url, body, headers, timeout=TIMEOUT):
         cmd += ['-H', '%s: %s' % (k, v)]
     cmd += ['--data-binary', '@-', '-o', '-'] + list(garlic.ANSWER_ARGS) + [url]
     try:
-        r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 5, creationflags=NOWIN)
+        r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 5, creationflags=NOWIN,
+                           env=garlic.curl_env())
     except (subprocess.SubprocessError, OSError) as e:
         raise LineDown(type(e).__name__)
     if garlic.curl_exit(r.returncode, r.stdout, cmd) != 0:       # an exit 43 after a whole answer is that answer

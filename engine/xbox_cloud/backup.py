@@ -5,8 +5,22 @@ import copy
 from pathlib import Path
 
 from .common import ToolError, canonical, now, read_json, safe_file, sha, write_json
-from .errors import CodedError
+from .errors import CodedError, NetFailure
 from .storage import atoms_of, reference_fingerprint
+from .transport import ServiceError
+
+
+# #421 (Richardc9052, LotteWS; 13 Dec 2026): a download that stopped at "DownloadAtom: HTTP 500, service code=unknown"
+# didn't say which save's piece the Xbox cloud refused, so nobody could tell which slot to save over again in the game
+# (what cleared it for LotteWS). A request for a container's pieces that fails now names the container (its fileName,
+# as select_container's details do: never an account) and the piece, after the request's own text, which the codes are
+# read from (errors.classify) and so stays as it was. The same exception goes on, with its status and stage.
+def named(exc, filename, index, total, piece):
+    note = "; in %s (container %d of %d), %s" % (filename, index + 1, total, piece)
+    exc.args = (str(exc) + note,)
+    if isinstance(exc, CodedError):
+        exc.detail = (exc.detail or exc.code) + note
+    return exc
 
 
 def backup(storage, out):
@@ -33,7 +47,10 @@ def backup(storage, out):
     records = []
     for index, container in enumerate(containers):
         filename = container["fileName"]
-        manifest, response = storage.manifest(filename)
+        try:
+            manifest, response = storage.manifest(filename)
+        except (ServiceError, NetFailure) as exc:
+            raise named(exc, filename, index, len(containers), "its file list")
         prefix = f"containers/{index:04d}"
         manifest_path = prefix + "/manifest.raw.json"
         save(manifest_path, response.content)
@@ -41,14 +58,20 @@ def backup(storage, out):
                   "etag": response.headers.get("etag") or container.get("etag"),
                   "manifest_fingerprint": reference_fingerprint(manifest), "atoms": []}
         for ai, atom in enumerate(atoms_of(manifest)):
-            data = storage.download(atom["atom"])
+            try:
+                data = storage.download(atom["atom"])
+            except (ServiceError, NetFailure) as exc:
+                raise named(exc, filename, index, len(containers), "piece %d of %d (%s)" % (ai + 1, len(atoms_of(manifest)), atom["name"]))
             if "size" in atom and atom["size"] != len(data):
                 raise ToolError("Atom download size differs from manifest; backup incomplete")
             relative = f"{prefix}/atoms/{ai:04d}.bin"
             save(relative, data)
             record["atoms"].append({**atom, "path": relative, "size": len(data), "sha256": sha(data)})
         # Don't certify a mixture of old/new objects if the game synced during backup.
-        again, rr = storage.manifest(filename)
+        try:
+            again, rr = storage.manifest(filename)
+        except (ServiceError, NetFailure) as exc:
+            raise named(exc, filename, index, len(containers), "its file list, read again after its pieces")
         if canonical(again) != canonical(manifest) or (record["etag"] and rr.headers.get("etag") and record["etag"] != rr.headers["etag"]):
             raise ToolError("Container changed while downloading; backup incomplete, retry to a new directory")
         records.append(record)

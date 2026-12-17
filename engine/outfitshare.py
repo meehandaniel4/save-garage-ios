@@ -309,7 +309,7 @@ def _outfit(o, i):
     if not isinstance(o, dict) or set(o) - OUTFIT_KEYS or not {'character', 'label', 'kits'} <= set(o):
         raise _err('share_bad_file', where + ': fields')
     who = o['character']
-    if who not in LETTER:
+    if not isinstance(who, str) or who not in LETTER:
         raise _err('share_bad_file', where + ': character')
     label = _hex8(o['label'], where + ': label')
     flag = o.get('flag', 0)

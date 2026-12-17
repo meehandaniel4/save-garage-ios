@@ -113,7 +113,8 @@ class RelayWorker:
                '-H', 'X-SG-Ver: ' + (self.version or '')[:16]] + inst + ['--data-binary', '@-'] + list(
                garlic.ANSWER_ARGS) + ['-o', '-', self.url]
         try:
-            r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN)
+            r = subprocess.run(cmd, input=body, capture_output=True, timeout=timeout + 10, creationflags=NOWIN,
+                               env=garlic.curl_env())
         except (subprocess.SubprocessError, OSError) as e:
             raise garlic.NetworkError('relay: ' + type(e).__name__)
         rc = garlic.curl_exit(r.returncode, r.stdout, cmd)       # an exit 43 after a whole answer is that answer
@@ -400,7 +401,7 @@ class RelayCrypto:
     def _status_info(self, cmd):
         try:
             r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=self.STATUS_TIMEOUT + 5,
-                               creationflags=NOWIN)
+                               creationflags=NOWIN, env=garlic.curl_env())
         except (subprocess.SubprocessError, OSError):
             return None
         code, headers, out = garlic.parse_response(r.stdout)
@@ -724,7 +725,7 @@ def run_stoppable(cmd, stdin, timeout, stop=None, cwd=None):
     """subprocess.run(cmd) with stdin, its output captured, ended at `timeout` seconds (subprocess.TimeoutExpired) or as
     soon as stop is set (the process is killed, garlic.Cancelled). Returns (stdout, stderr, return code). cwd: the
     folder it runs in, when given."""
-    where = {'cwd': cwd} if cwd else {}
+    where = dict({'cwd': cwd} if cwd else {}, env=garlic.curl_env())     # cmd is curl: its environment as garlic.py's
     if stop is None:
         r = subprocess.run(cmd, input=stdin, capture_output=True, timeout=timeout, creationflags=NOWIN, **where)
         return r.stdout, r.stderr, r.returncode

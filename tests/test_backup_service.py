@@ -488,7 +488,9 @@ class AppSetting(unittest.TestCase):
         app = self.app
         fake = type('B', (), {'SERVICE': "Save Garage's backup service"})()
         w = garlic.FailoverGarlic(Stub('G'), fake)
-        with patch.object(app, 'W', w), patch.object(app, 'BACKUP', fake), \
+        # no stats of GarlicSaves here: an earlier test's page may have asked for them (GET /api/garlic/stats, from
+        # tests/test_autosavebig_157.py), and while its free queue is closed garlic_why adds that to each reason
+        with patch.object(app, 'W', w), patch.object(app, 'BACKUP', fake), patch.object(app.GARLIC_STATS, 'peek', lambda: {}), \
                 patch.dict(app.JOB, {'status': 'running', 'log': [], 'backup': []}):
             app.crypto_failover('encrypt', 'start', garlic.NetworkError('network: none'))
             app.crypto_failover('encrypt', 'failed', relayworker.BackupUnavailable(503, 'busy'))

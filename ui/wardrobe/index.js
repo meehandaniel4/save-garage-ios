@@ -78,6 +78,19 @@ export function statusCounts(outfit, check) {
   return STATUS_ORDER.filter(s => counts[s]).map(s => [s, counts[s]]);
 }
 
+// 1.64.0 (xboxwarn): the Xbox game drops a whole outfit on load when it holds an experimental / non-wardrobe piece
+// (the pieces statusCounts takes as 'experimental': a try-on piece made for someone else, or one allowed through an
+// experimental switch), while a PS5 keeps the same pieces (GitHub #500, #492, #498, #491; reported many times, each
+// time read as a Save Garage bug). It isn't: the pieces are written right, the Xbox build rejects them when it loads.
+// So this is advisory only, never a block, and the write is unchanged. Shown in the Write sheet only when the save is
+// for an Xbox (host.platform() === 'xbox': opened as an Xbox save, or the Xbox cloud console chosen) AND the outfit has
+// such a piece, so a plain wardrobe outfit, and every PS5 save, never see it. `counts`: statusCounts as an object.
+export const XBOX_DROP_WARN = 'On Xbox, the game may drop this outfit when it loads, because it has a piece that is not a normal wardrobe item. The same outfit keeps these pieces on PS5. If the outfit does not show in the game, that is the Xbox game and not your save.';
+export function xboxDropWarning(platform, counts) {
+  if (platform !== 'xbox' || !(counts && counts.experimental)) return '';
+  return `<p class="wdx-warn" role="note">${icon('sign-caution')}<span>${XBOX_DROP_WARN}</span></p>`;
+}
+
 function shellHtml(who) {
   // 1.61.0 (wdxui): each button carries the character's portrait in its tube ring (the page's own avatar art)
   const b = w => `<button type="button" class="wdx-who-b" data-wdx-who="${w}" aria-pressed="${who === w}"><span class="wdx-tube" aria-hidden="true"><img src="art/${w}-avatar-256.webp" alt="" width="34" height="34" decoding="async"></span><span data-no-i18n>${WHO_NAME[w]}</span></button>`;
@@ -471,6 +484,7 @@ async function openWrite(ctx) {
         : '<p class="wdx-warn">This save has no outfit slot the editor can write to.</p>'}
       ${counts.refused ? refusedHtml(ctx, who, o) : ''}
       ${counts.experimental ? `<p class="wdx-fine">${icon('flask')}<span>Experimental pieces are in this outfit. The game may not show them.</span></p>` : ''}
+      ${xboxDropWarning(host.platform?.(), counts)}
       <p class="wdx-fine">This puts the outfit in your edits, as the Outfit editor does. Nothing is written until you press Save edits to this save.</p>
       ${npcWear(ctx, who, o, d)}`;
     const ok = slots.length && !counts.refused;
@@ -507,7 +521,7 @@ function npcWear(ctx, who, o, d) {
   return `<div class="wdx-npc-wear"><p class="wdx-npc-t">${icon('user')}<span>${ctx.esc(x.label)}</span></p><p class="wdx-fine">${ctx.esc(NPC_WEAR)}</p>
     ${staged ? `<p class="wdx-fine" role="status">${icon('check')}<span>${ctx.esc(ctx.t('Worn now when you save: {0} pieces, with the NPC look kept.', staged.length))}</span></p>
       <button type="button" class="btn quiet" data-wdx-wear-undo>Don’t wear it now</button>`
-      : `<button type="button" class="btn" data-wdx-wear-now${exp && !blocked ? '' : ' disabled'}>${icon('hanger')}<span>Wear it now with this look</span></button>`}</div>`;
+      : `<button type="button" class="btn" data-wdx-wear-now${exp && !blocked ? '' : ' disabled'}>${icon('hanger')}<span>Wear it now with this look</span></button>${exp ? '' : '<p class="wdx-fine">Turn on Experimental options at the top of Wardrobe and gear to use it.</p>'}`}</div>`;
 }
 function wearNow(ctx, on) {
   const who = ctx.store.get().who, dlg = q(ctx, '[data-wdx-write-dlg]');

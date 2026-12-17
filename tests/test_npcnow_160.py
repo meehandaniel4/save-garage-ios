@@ -77,12 +77,15 @@ class Engine(unittest.TestCase):
         """Before Save edits: her own look, from the download. After: Mandy, from the edited copy, while GET /api/items'
         read (the download) still says her own look, as the edits need it. A second Save edits is read again."""
         self.assertEqual(app.slot_looks_now(self.slot), {'written': False, 'characters': {
-            'lucia': {'now': 'own', 'cacheMissing': False, 'problem': None}, 'jason': {'now': 'own', 'cacheMissing': False, 'problem': None}}})
+            'lucia': {'now': 'own', 'cacheMissing': False, 'problem': None, 'shape': {}, 'shapeAny': False},
+            'jason': {'now': 'own', 'cacheMissing': False, 'problem': None, 'shape': {}, 'shapeAny': False}}})
         self.mod(mandy())
         self.slot.update(modified=True, applied={'charLooks': {'lucia': {'preset': 'mandy', 'parts': LOOK}}})
         got = app.slot_looks_now(self.slot)
         self.assertTrue(got['written'])
-        self.assertEqual(got['characters']['lucia'], {'now': 'mandy', 'cacheMissing': False, 'problem': None})
+        luc = got['characters']['lucia']
+        self.assertEqual({k: luc[k] for k in ('now', 'cacheMissing', 'problem')}, {'now': 'mandy', 'cacheMissing': False, 'problem': None})
+        self.assertTrue(luc['shapeAny'] and luc['shape'])                        # shapesync-164 (#506): Mandy writes a body shape
         self.assertEqual(got['characters']['jason']['now'], 'own')
         self.assertEqual(app.slot_items(self.slot)['charLooks']['characters']['lucia']['now'], 'own')
         out, _ = CL.go(CL.save(), 'lucia', preset='vicki', parts=LOOK)         # saved again, another look

@@ -203,7 +203,8 @@ def zip_members(data):
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         infos = z.infolist()
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, EOFError) as e:
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, EOFError, NotImplementedError) as e:
+        # NotImplementedError: zipfile's own for a list of files that asks for a zip version there isn't (a damaged byte)
         # a zip that starts as one but has no end (its list of files comes last): a download that didn't finish
         if data[:4] == b'PK\x03\x04' and data.rfind(b'PK\x05\x06') < 0:
             raise PlatformError('file_partial', 'a zip cut short: %s' % str(e)[:100])
@@ -253,7 +254,8 @@ class _Reader:
             raise PlatformError('platform_too_big', 'the zip unpacks to more than %d bytes' % MAX_UNPACKED)
         try:
             return self.z.read(info)
-        except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError, RuntimeError) as e:
+        # zlib.error (not one of the others): a member whose packed bytes are damaged, which ended as 'internal'
+        except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError, RuntimeError, zlib.error) as e:
             raise PlatformError('platform_bad_zip', str(e)[:120])
 
 

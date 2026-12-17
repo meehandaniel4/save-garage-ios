@@ -160,16 +160,17 @@ OWN_HAIR = {'lucia': ['c3705dc9', 'b9691420', '776b20b8', '72c83830'],
 # there are no ped-variations to build from; neither name appears anywhere in the corpus (the JOH dancer-card roster is
 # Blue, Campbell, Christel, Jemila, Kadisha, Kelly, Luckett, Malena, Monalisa, Pace, Vanessa, Watts). A specifically
 # named club dancer (Meghan, Kelly, ...) cannot be built either: the data has no name->head mapping, only a card prop
-# per name. The chapter-4 body builders the owner asked to put on Jason, Nate Bozer (cs_nate_bozer), Francisco Delgado
-# (cs_francisco_delgado) and Kordell Grant (cs_kordell_grant), and Raina Koleva (cs_raina_koleva, GitHub #447), are fit
-# mb1 and fb1 (the game's bigger male and female bodies), not the player's mr1/fr1: every head set they have is a
-# head_mb1_/head_fb1_ mesh and their outfits are authored for that body, so a look built from their kits would write a
-# shape the player body does not carry (gen_charlooks FITS is fr1->lucia, mr1->jason by design). The swap saves in
-# research/swapsaves-159 only ever put an mr1/fr1 character on the player (cs_andy, cs_tal_sr, cs_tal_kb, cs_nicole, all
-# already offered), so none proves a bigger-body ped renders on the player. To offer any of these later: dump the JOH
-# dancer resource's ped-variations into --vars for Bella/Chasity, and run a PS5 A/B of one mb1/fb1 head on the player
-# body before a bigger-body look is ever added (a face-only look, keeping the player's own body, is the only shape that
-# could work, and only if that test is clean). Until then they stay out.
+# per name. To offer the JOH dancers later, dump the JOH dancer resource's ped-variations into --vars for Bella/Chasity.
+# 1.64.0 (npcadds; the owner lifted the PS5-test gate and asked for the chapter-4 body builders by name): the body
+# builders Nate Bozer (cs_nate_bozer), Francisco Delgado (cs_francisco_delgado) and Kordell Grant (cs_kordell_grant), on
+# Jason, and Raina Koleva (cs_raina_koleva, GitHub #447), on Lucia, are fit mb1 and fb1 (the game's bigger male and
+# female bodies), not the player's mr1/fr1: every head set they have is a head_mb1_/head_fb1_ mesh and their outfits are
+# authored for that body (gen_charlooks FITS is fr1->lucia, mr1->jason by design), so only a FACE-AND-HAIR-ONLY look
+# (BIGBODY below), which keeps the player's own body and skin, can be offered; the bigger-body outfit still goes to the
+# opt-in saved-outfit slot like every look's. The swap saves in research/swapsaves-159 only ever put an mr1/fr1
+# character on the player (cs_andy, cs_tal_sr, cs_tal_kb, cs_nicole), so none proves a bigger-body head renders on the
+# player body; that is why these are face-and-hair-only and marked generated-never-console-tested (the page's note), and
+# a PS5 A/B of one of them (apply the look, confirm the face and hair render and the own body stays) is still wanted.
 # 1.62.0 (npcwants; Discord: Cleo at the Delights club, Meghan at nine1nine, and "other dancers"): FACE_VARIANTS (joaat
 # of the model) are the strip-club dancer models of many people (fr1, Lucia's body) whose data carries a set of named
 # club dancers as its own head sets: the Delights dancers s_f_x_pg_stripclubdancers_00 (Vicki's club; the hc_stripper_
@@ -180,6 +181,14 @@ OWN_HAIR = {'lucia': ['c3705dc9', 'b9691420', '776b20b8', '72c83830'],
 # The game's data has no name->head map, so the looks are not named Cleo or Meghan; every dancer face is there to pick.
 FACE_VARIANTS = frozenset({'77958696', '778938c0', '9c3db918'})
 STRIPPER = 'hc_stripper_'
+# 1.64.0 (npcadds): BIGBODY are the bigger-body (mb1/fb1) story characters offered as a face-and-hair-only look on the
+# matching player body (FITS_BIG: mb1->jason, fb1->lucia), built by bigbody() from the ped's own head set and the
+# hairstyle its outfits wear, or the player's own hair when its data has none (Francisco Delgado is shaved: no hairstyle
+# in any of his outfits and no hat hiding one, so his look takes the player's own hair, as bald() does). The player's
+# own body and skin stay (the mb1/fb1 body mesh is never written); the ped's outfit still fills the opt-in slot. See the
+# npcwants/npcadds note above for why this is the only offerable shape and why it is experimental.
+BIGBODY = frozenset({'cs_kordell_grant', 'cs_nate_bozer', 'cs_francisco_delgado', 'cs_raina_koleva'})
+FITS_BIG = {'mb1': 'jason', 'fb1': 'lucia'}
 
 
 def joaat(s):
@@ -411,6 +420,21 @@ def bald(vs, kinds, who, look):
             look[G.GROUP[r]].append([it['item'], it.get('state') or BASE])
     look['hair'] = [[k, BASE] for k in OWN_HAIR[who]]
     return look, {**kinds, **{k: (C.OWN[who][k], BASE) for k in OWN_HAIR[who]}}
+
+
+def bigbody(vs, kinds, who, shop):
+    """(look, outfit, kinds) of a bigger-body story character (BIGBODY) as a face-and-hair-only look on the player's
+    body, or an _finish reason. Its one head set and the hairstyle its outfits wear (face_look), or the player's own
+    hair when its data has none (a shaved head, as bald()); the player's own body and skin stay (no body kit is
+    written). The mb1/fb1 body mesh and outfit are never a look record; the outfit goes to the opt-in slot (_finish's
+    out). Experimental: the bigger-body head mesh on the player body is not console-tested."""
+    import charlooksdata as C
+    head_var = heads(vs, kinds)[0][0]
+    look = face_look(vs, kinds, head_var)
+    if not any(kinds.get(k, ('',))[0] == 'hair' for g in look.values() for k, _ in g):
+        look['hair'] = [[k, BASE] for k in OWN_HAIR[who]]
+        kinds = {**kinds, **{k: (C.OWN[who][k], BASE) for k in OWN_HAIR[who]}}
+    return _finish(vs, kinds, who, look, True, shop)
 
 
 def head_items(v, kinds):
@@ -675,6 +699,12 @@ def build(a):
             continue
         got = classify(e, model, vs, own_heads, used, shop)
         if got[0] is None:
+            if got[1] == 'body' and model in BIGBODY and got[2] in FITS_BIG:   # 1.64.0 (npcadds): face-and-hair-only
+                who = FITS_BIG[got[2]]
+                bb = bigbody(vs, G.classify(vs, {}), who, shop)
+                if bb[0] is not None:
+                    offer(e, row, vs, (who, bb[0], bb[1], bb[2], 'people'))
+                    continue
             row.update(status='skip', reason=got[1], detail=got[2])
         elif got[0] == 'choose':
             rows[e['index']] = (e, row, vs)

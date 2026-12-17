@@ -192,6 +192,28 @@ class Zips(unittest.TestCase):
         self.assertEqual(P.inspect('x.zip', b'PK\x03\x04 not really')['why'], 'file_partial')
         self.assertEqual(P.inspect('x.zip', b'PK\x03\x04 not really PK\x05\x06')['why'], 'platform_bad_zip')
 
+    def test_a_damaged_zip_is_a_bad_zip_not_an_internal_error(self):
+        # a member whose packed bytes are damaged: zipfile lets zlib.error through, which is none of its own errors
+        good = zip_of(self.entries)
+        first = zipfile.ZipFile(io.BytesIO(good)).infolist()[0]
+        self.assertEqual(first.compress_type, zipfile.ZIP_DEFLATED)
+        at = first.header_offset + 30 + len(first.filename.encode('utf-8'))
+        packed = good[:at] + b'\x07' + good[at + 1:]                     # a deflate block of a type there isn't
+        with self.assertRaises(zlib.error):
+            zipfile.ZipFile(io.BytesIO(packed)).read(first.filename)    # the fixture is damaged the way it says
+        with self.assertRaises(X.XboxSaveError) as e:
+            P.read_profile(*P.zip_members(packed))
+        self.assertEqual(e.exception.code, 'platform_bad_zip')
+        info = P.inspect('export.zip', packed)                           # never raises for a file it doesn't know
+        self.assertEqual((info['supported'], info['why']), (False, 'platform_bad_zip'))
+        # the list of files asks for a zip version there isn't: zipfile's NotImplementedError when the zip is opened
+        at = good.index(b'PK\x01\x02') + 6
+        listed = good[:at] + struct.pack('<H', 148) + good[at + 2:]
+        with self.assertRaises(NotImplementedError):
+            zipfile.ZipFile(io.BytesIO(listed))
+        self.assert_bad_zip(listed)
+        self.assertEqual(P.inspect('export.zip', listed)['why'], 'platform_bad_zip')
+
     def assert_bad_zip(self, data):
         with self.assertRaises(X.XboxSaveError) as e:
             P.zip_members(data)
