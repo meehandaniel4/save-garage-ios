@@ -107,6 +107,20 @@ def _clean(text, limit=300):
     return text[:limit]
 
 
+def body_hint(content, limit=200):
+    """The first words of an answer's body that refused a request, for Show details and the journal when the answer has
+    no description: nothing that reads like a credential, no address, nothing long and opaque."""
+    try:
+        text = bytes(content or b'')[:2000].decode('utf-8', 'replace')
+    except Exception:
+        return ''
+    text = re.sub(r'<[^>]{0,200}>', ' ', text)              # an HTML error page: its words only
+    text = re.sub(r'\s+', ' ', text).strip()
+    if re.search(r'(?i)token|cookie|secret|password|ticket|signature|private.?key|bearer|authorization', text):
+        return '[authentication details omitted]'
+    return _clean(text, limit)
+
+
 def _chain(exc):
     seen = []
     while exc is not None and exc not in seen and len(seen) < 8:
@@ -122,7 +136,7 @@ def service_answer(exc):
         if isinstance(e, transport.ServiceError):
             return {'stage': _word(e.stage), 'status': int(e.status), 'serviceCode': _word(e.code),
                     'xerr': _word(getattr(e, 'xerr', '')), 'blobError': _word(getattr(e, 'ms_error', '')),
-                    'message': _clean(e.description or '')}
+                    'message': _clean(e.description or '') or _clean(getattr(e, 'pg_body', '') or '', 200)}
     return None
 
 
@@ -169,7 +183,7 @@ def failure_summary(exc, journal):
 
 def patch_upload():
     from xbox_cloud import backup, controller, errors, transport
-    from xbox_cloud.common import now, read_json
+    from xbox_cloud.common import now, read_json, write_json
 
     # The XErr header (and Azure's x-ms-error-code) of the answer that refused a request: transport.error_code keeps
     # only one code, the body's when it has one, so XErr is noted from the last answer here and put on the ServiceError.
@@ -178,7 +192,8 @@ def patch_upload():
 
     def _send(self, method, url, headers, body, refresh=False, fresh=False):
         r = send(self, method, url, headers, body, refresh=refresh, fresh=fresh)
-        self._pg_answer = {'xerr': r.headers.get('x-err'), 'ms': r.headers.get('x-ms-error-code')}
+        self._pg_answer = {'xerr': r.headers.get('x-err'), 'ms': r.headers.get('x-ms-error-code'),
+                           'body': body_hint(r.content) if r.status_code >= 400 else ''}
         return r
 
     def _request(self, method, url, **kwargs):
@@ -188,6 +203,7 @@ def patch_upload():
         except transport.ServiceError as e:
             answer = getattr(self, '_pg_answer', None) or {}
             e.xerr, e.ms_error = _word(answer.get('xerr')), _word(answer.get('ms'))
+            e.pg_body = answer.get('body') or ''
             raise
 
     transport.Transport._send = _send
@@ -259,6 +275,13 @@ def patch_upload():
             try:
                 exc.pg_summary = failure_summary(exc, journal)
                 self.app.log(exc.pg_summary)
+            except Exception:
+                pass
+            try:    # the journal keeps Xbox's answer too (upstream keeps only the error's type), for a journal sent in
+                if journal and self.transfer:
+                    journal['pocketGarage'] = {'summary': getattr(exc, 'pg_summary', ''), 'answer': service_answer(exc),
+                                               'error': type(exc).__name__}
+                    write_json(self.root / 'transfers' / self.transfer['id'] / 'journal.json', journal)
             except Exception:
                 pass
             stop = stop_for(self, exc, action)

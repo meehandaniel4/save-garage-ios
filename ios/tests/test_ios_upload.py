@@ -54,6 +54,8 @@ class FakeWriteCloud(D.FakeCloud):
         headers = {'Content-Type': 'application/json'}
         if xerr:
             headers['X-Err'] = xerr
+        if isinstance(body, bytes):                         # an answer that isn't JSON (an HTML error page)
+            return ios_auth.Reply(status, {'Content-Type': 'text/html'}, body)
         return ios_auth.Reply(status, headers, json.dumps(body).encode())
 
     def __call__(self, method, url, headers, body, timeout):
@@ -331,6 +333,29 @@ class UploadTest(D.EngineFixture, unittest.TestCase):
 
     def test_409_conflict_stops_uploads(self):
         self.rejected(409, None, {'code': 'Conflict', 'description': 'The saved game was modified'}, 'xbox_cloud_changed')
+
+    def test_refused_lock_with_an_unusual_status_says_where_and_what(self):
+        # Danny's ios.3 send: Xbox answered the lock request with a status errors.classify has no name for, and Show
+        # details said only xbox_cloud_failed. Now it names the step, says the cloud save wasn't changed, and quotes
+        # Xbox's answer (here an HTML page with no description); the journal keeps that answer too.
+        self.run_flow()
+        self.edit()
+        self.cloud.reject['lock'] = (400, None, b'<html><body><h2>Bad Request - Invalid Header</h2></body></html>')
+        e = self.refused()
+        self.assertEqual(e.code, 'xbox_cloud_failed')
+        self.assertTrue(e.detail.startswith('Pocket Garage: stopped after Preflight (cloud save not changed). '
+                                            'AcquireLock: HTTP 400'), e.detail)
+        self.assertIn('Bad Request - Invalid Header', e.detail[:300])
+        self.assertCloudHas(SLOT, self.original[SLOT])
+        [op] = self.transfers()
+        journal = read_json(op / 'journal.json')
+        self.assertEqual(journal['outcome'], 'not-written')
+        mine = journal['pocketGarage']
+        self.assertEqual((mine['answer']['stage'], mine['answer']['status']), ('AcquireLock', 400))
+        self.assertIn('Invalid Header', mine['answer']['message'])
+        self.assertEqual(mine['summary'], e.detail.split(' | ')[0])
+        self.assertTrue(any('stopped after Preflight' in str(x) for x in self.logs))
+        self.assertNoSecrets()
 
     def test_refused_restore_stops_restores_too(self):
         self.run_flow()
