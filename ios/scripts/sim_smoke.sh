@@ -65,7 +65,15 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' -m 5 "http://127.0.0.1:$PORT/api/s
 SERVER=$(curl -s -D - -o /dev/null -m 5 "http://127.0.0.1:$PORT/api/state" | grep -i '^server:' | tr -d '\r')
 echo "engine on port $PORT answers $CODE without the session token ($SERVER)"
 [ "$CODE" = 403 ] || { echo "::error::expected 403 without the token, got $CODE"; exit 1; }
-sleep 10
-xcrun simctl io "$DEV" screenshot "$OUT/2-home-portrait.png"
+# the page can take a while to draw on a CI Simulator: screenshots at three points, then what the page reported
+PLOG="$DATA/Documents/Logs/page.log"
+sleep 15;  xcrun simctl io "$DEV" screenshot "$OUT/2-home-15s.png"
+sleep 30;  xcrun simctl io "$DEV" screenshot "$OUT/3-home-45s.png"
+sleep 45;  xcrun simctl io "$DEV" screenshot "$OUT/4-home-90s.png"
+echo "----- page.log -----"; cat "$PLOG" 2>/dev/null || echo "(no page log at $PLOG)"; echo "--------------------"
+if [ -s "$PLOG" ]; then cp "$PLOG" /tmp/pg-page.txt; else echo "(no page log at $PLOG)" > /tmp/pg-page.txt; fi
+note notice "page.log (what the page reported)" /tmp/pg-page.txt
+tail -40 "$LOG" | grep -v -i token > /tmp/pg-engine-tail.txt
+note notice "engine.log (last lines)" /tmp/pg-engine-tail.txt
 xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "PocketGarage"' --style compact 2>/dev/null | grep -i -E "pocketgarage|error|fault" | tail -30 || true
 echo "Smoke test passed on $DEV"

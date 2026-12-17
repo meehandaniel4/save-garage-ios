@@ -22,6 +22,17 @@ struct EngineWebView: UIViewRepresentable {
            let arr = String(data: json, encoding: .utf8) {
             prelude = "window.__pgMobileCSS = \(arr)[0];\n"
         }
+        // Page diagnostics: script errors and console errors go to Documents/Logs/page.log (no tokens).
+        let diag = """
+        (function(){
+          function post(m){ try { window.webkit.messageHandlers.pocketGarage.postMessage({kind:'log', msg:String(m).slice(0,2000)}); } catch(e){} }
+          window.addEventListener('error', function(e){ post('error: ' + e.message + ' @ ' + (e.filename||'') + ':' + (e.lineno||0)); }, true);
+          window.addEventListener('unhandledrejection', function(e){ post('unhandled rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+          var ce = console.error; console.error = function(){ post('console.error: ' + Array.prototype.join.call(arguments, ' ')); return ce.apply(console, arguments); };
+          var cw = console.warn; console.warn = function(){ post('console.warn: ' + Array.prototype.join.call(arguments, ' ')); return cw.apply(console, arguments); };
+        })();
+        """
+        ucc.addUserScript(WKUserScript(source: diag, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let url = Bundle.main.url(forResource: "ios-shell", withExtension: "js"),
            let js = try? String(contentsOf: url, encoding: .utf8) {
             ucc.addUserScript(WKUserScript(source: prelude + js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -79,6 +90,8 @@ struct EngineWebView: UIViewRepresentable {
                 saveAndShare(data: data, name: name)
             case "saveFailed":
                 showAlert("Couldn't export", "The page couldn't hand over \((body["name"] as? String) ?? "the file").")
+            case "log":
+                PageLog.write((body["msg"] as? String) ?? "")
             case "openExternal":
                 if let s = body["url"] as? String, let url = URL(string: s), ["https", "http", "mailto"].contains(url.scheme ?? "") {
                     UIApplication.shared.open(url)
@@ -123,6 +136,25 @@ struct EngineWebView: UIViewRepresentable {
                 }
                 top.present(vc, animated: true)
             }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            PageLog.write("loaded \(PageLog.scrub(webView.url?.absoluteString ?? "?"))")
+            for delay in [2.0, 15.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    webView.evaluateJavaScript("[document.readyState, document.title, (document.body && document.body.innerText || '').length, document.querySelectorAll('*').length, innerWidth + 'x' + innerHeight].join(' | ')") { result, error in
+                        PageLog.write("after \(Int(delay))s: " + ((result as? String) ?? "js error \(error?.localizedDescription ?? "?")"))
+                    }
+                }
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            PageLog.write("navigation failed: \(error.localizedDescription)")
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            PageLog.write("page didn't load: \(error.localizedDescription)")
         }
 
         // MARK: navigation: the engine's page stays here, anything else opens in Safari
@@ -180,6 +212,7 @@ struct EngineWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            PageLog.write("web content process ended; reloading")
             webView.reload()
         }
 
@@ -236,6 +269,35 @@ struct EngineWebView: UIViewRepresentable {
             var top = window?.rootViewController
             while let next = top?.presentedViewController { top = next }
             return top
+        }
+    }
+}
+
+/// Documents/Logs/page.log: what the page reports (script errors, load state), with the session token removed.
+enum PageLog {
+    private static let queue = DispatchQueue(label: "pocketgarage.pagelog")
+    private static var started = false
+
+    static func scrub(_ s: String) -> String {
+        s.replacingOccurrences(of: "sg_token=[^&\\s]+", with: "sg_token=…", options: .regularExpression)
+    }
+
+    static func write(_ message: String) {
+        let line = "\(ISO8601DateFormatter().string(from: Date())) \(scrub(message))\n"
+        queue.async {
+            let url = EngineController.shared.logFolder.appendingPathComponent("page.log")
+            let fm = FileManager.default
+            if !started {
+                started = true
+                try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? fm.removeItem(at: url)
+            }
+            if !fm.fileExists(atPath: url.path) { fm.createFile(atPath: url.path, contents: nil) }
+            if let h = try? FileHandle(forWritingTo: url) {
+                h.seekToEndOfFile()
+                h.write(Data(line.utf8))
+                try? h.close()
+            }
         }
     }
 }
