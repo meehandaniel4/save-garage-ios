@@ -343,7 +343,7 @@ const ctx = {document: doc, URL, Blob, FileReader: class {}, Date, JSON, NodeFil
   fetch: () => new Promise(() => {}), HTMLAnchorElement: class { click() {} },
   MutationObserver: class { constructor(fn) { observers.push(fn); } observe() {} }, confirm: () => false,
   localStorage: {getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; }},
-  setTimeout: fn => { queue.push(fn); }, scrollTo() {},
+  setTimeout: fn => { queue.push(fn); }, clearTimeout() {}, scrollTo() {},
   SGPlatformChoice: {selectPlatform: v => platforms.push(v)}};
 ctx.window = ctx;
 ctx.webkit = {messageHandlers: {pocketGarage: {postMessage: m => posted.push(m)}}};
