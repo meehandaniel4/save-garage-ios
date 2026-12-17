@@ -46,7 +46,10 @@ jobs:
           python3 -m pip install -q --upgrade pip
 
       - name: Fetch Python for iOS and wheels
-        run: PYTHON=python3 bash ios/scripts/fetch_python.sh
+        run: |
+          set -o pipefail
+          mkdir -p ios/build/out/logs
+          PYTHON=python3 bash ios/scripts/fetch_python.sh 2>&1 | tee ios/build/out/logs/fetch.log
 
       - name: Stage the app's Python, engine and page
         run: |
@@ -57,6 +60,7 @@ jobs:
         run: |
           python3 -m pip install -q cryptography psutil
           python3 -m unittest tests.test_mobile_engine 2>&1 | tail -5
+          python3 -m unittest ios/tests/test_ios_auth.py 2>&1 | tail -5
 
       - name: Generate the Xcode project
         run: cd ios && xcodegen generate
@@ -67,7 +71,7 @@ jobs:
           xcodebuild -project ios/PocketGarage.xcodeproj -scheme PocketGarage -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath ios/build/dd-device \
             MARKETING_VERSION=${{ steps.ver.outputs.upstream }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee ios/build/out/logs/device-build.log | tail -40
 
       - name: Package the .ipa
         run: |
@@ -82,10 +86,23 @@ jobs:
           xcodebuild -project ios/PocketGarage.xcodeproj -scheme PocketGarage -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/dd-sim \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES MARKETING_VERSION=${{ steps.ver.outputs.upstream }} \
-            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} build | tail -20
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} build 2>&1 | tee ios/build/out/logs/sim-build.log | tail -20
 
       - name: Smoke test in the Simulator (engine starts, page loads, screenshots)
-        run: bash ios/scripts/sim_smoke.sh ios/build/dd-sim/Build/Products/Debug-iphonesimulator/PocketGarage.app ios/build/out/screens
+        run: |
+          set -o pipefail
+          bash ios/scripts/sim_smoke.sh ios/build/dd-sim/Build/Products/Debug-iphonesimulator/PocketGarage.app ios/build/out/screens 2>&1 | tee ios/build/out/logs/smoke.log
+
+      - name: Show build errors as annotations
+        if: failure()
+        run: |
+          cd ios/build/out/logs 2>/dev/null || exit 0
+          for f in *.log; do
+            grep -hE '(^|[^a-z])(error|fatal error|Traceback|BUILD FAILED|\*\* .* FAILED)' "$f" | grep -v 'warning:' | sort -u | head -12 |
+              while IFS= read -r line; do echo "::error title=$f::${line:0:400}"; done
+          done
+          [ -f smoke.log ] && tail -15 smoke.log | while IFS= read -r line; do echo "::warning title=smoke.log tail::${line:0:400}"; done
+          true
 
       - uses: actions/upload-artifact@v4
         if: always()
