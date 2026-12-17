@@ -125,11 +125,13 @@ final class EngineController: ObservableObject {
     func scenePhaseChanged(_ phase: ScenePhase) {
         switch phase {
         case .background:
-            // Ask iOS for a little time so a job in progress (a download, an export) can finish.
+            // Ask iOS for a little time so a job in progress (an Xbox download, an export) can finish instead of
+            // freezing part way, and give it back as soon as no job runs (watchJobInBackground).
             if backgroundTask == .invalid {
                 backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "engine-job") { [weak self] in
-                    self?.endBackgroundTask()
+                    self?.endBackgroundTask()       // iOS's time is up: end it now, or iOS ends the app
                 }
+                watchJobInBackground()
             }
         case .active:
             endBackgroundTask()
@@ -150,6 +152,36 @@ final class EngineController: ObservableObject {
             UIApplication.shared.endBackgroundTask(backgroundTask)
             backgroundTask = .invalid
         }
+    }
+
+    /// While the app is in the background with time from iOS: asks the engine every 2 s whether a job is still running
+    /// (/api/state's job.status) and ends the background task once none is, so iOS can suspend the app cleanly. A job
+    /// that is still running keeps it until iOS's time runs out (the expiration handler) or the app comes back.
+    private func watchJobInBackground() {
+        guard backgroundTask != .invalid, port != 0 else { return }
+        var req = URLRequest(url: baseURL.appendingPathComponent("api/state"))
+        req.setValue(token, forHTTPHeaderField: "X-SaveGarage-Token")
+        req.timeoutInterval = 3
+        URLSession.shared.dataTask(with: req) { [weak self] data, response, _ in
+            let answered = (response as? HTTPURLResponse)?.statusCode == 200
+            let running = EngineController.jobRunning(data)
+            DispatchQueue.main.async {
+                guard let self = self, self.backgroundTask != .invalid else { return }
+                if answered && !running {
+                    self.endBackgroundTask()
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.watchJobInBackground() }
+                }
+            }
+        }.resume()
+    }
+
+    /// Whether an /api/state answer says a job is running ({"job": {"status": "running", ...}, ...}).
+    static func jobRunning(_ data: Data?) -> Bool {
+        guard let data = data,
+              let state = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let job = state["job"] as? [String: Any] else { return false }
+        return (job["status"] as? String) == "running"
     }
 
     /// stdout and stderr (the engine's own log lines) go to Documents/Logs/engine.log; the last run's log is kept.

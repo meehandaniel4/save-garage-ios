@@ -25,11 +25,14 @@ License: GPL-3.0 with the additional terms in `NOTICE`, same as Save Garage.
 - Open a save from Files, edit it, export it through the share sheet.
 - Xbox cloud saves: in progress. Check Xbox account signs in with a Microsoft code (shown in the app; you enter it
   on microsoft.com/link in Safari, so Pocket Garage never sees your password). The sign-in is kept in the iOS
-  Keychain on this iPhone only. Download first; upload is experimental.
+  Keychain on this iPhone only. Download lists GTA VI's cloud saves and opens them in the editor (tested offline
+  against a stand-in for Xbox Live, not yet against the real service); upload is experimental. Sign out of Xbox
+  (next to Check Xbox account) forgets the Keychain sign-in.
 
 ## Known limits
 - Folder pickers don't work on iOS; pick single files instead.
-- iOS stops the engine a while after the app goes to the background. Reopen it to continue.
+- iOS stops the engine a while after the app goes to the background. A running job (such as an Xbox download) gets
+  the short time iOS allows (often about 30 seconds) to finish; keep the app open for longer ones.
 
 ## Building
 See `.github/workflows/ios.yml`. In short: `ios/scripts/fetch_python.sh`, `ios/scripts/prepare_bundle.sh iphoneos`,
