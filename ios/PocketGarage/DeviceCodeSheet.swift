@@ -23,13 +23,13 @@ final class DeviceCodeSheet {
         guard !installed else { return }
         installed = true
         let center = NotificationCenter.default
-        center.addObserver(forName: PocketGarageDeviceCodeShowNotification, object: nil, queue: .main) { [weak self] note in
+        center.addObserver(forName: .PocketGarageDeviceCodeShow, object: nil, queue: .main) { [weak self] note in
             guard let code = note.userInfo?["code"] as? String,
                   let link = note.userInfo?["url"] as? String,
                   let url = URL(string: link), url.scheme == "https" else { return }
             self?.show(code: code, url: url)
         }
-        center.addObserver(forName: PocketGarageDeviceCodeHideNotification, object: nil, queue: .main) { [weak self] _ in
+        center.addObserver(forName: .PocketGarageDeviceCodeHide, object: nil, queue: .main) { [weak self] _ in
             self?.hide(animated: true)
         }
     }
