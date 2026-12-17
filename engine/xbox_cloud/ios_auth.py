@@ -108,10 +108,16 @@ XERR_CODES = {
 }
 
 
+# Set when an Xbox Live service refused a request without a Signature (HTTP 403) and took it signed: every later service
+# request of this app run is signed from the start. Memory only (never kept); forget() clears it.
+_LEARNED = {'sign': False}
+
+
 def _sign_service():
     """Proof-of-possession Signature on the engine's Title Hub and Connected Storage requests too. Off by default, as
-    in the reference (a device-bound XSTS token reads Connected Storage without one); PG_XBOX_SIGN=1 turns it on."""
-    return os.environ.get('PG_XBOX_SIGN') == '1'
+    in the reference (a device-bound XSTS token reads Connected Storage without one); PG_XBOX_SIGN=1 turns it on, and so
+    does a service that refused an unsigned request this run (IOSBroker._signed)."""
+    return os.environ.get('PG_XBOX_SIGN') == '1' or _LEARNED['sign']
 
 
 # ---------------------------------------------------------------- secrets: scrubbing, the Keychain, the code sheet --
@@ -822,12 +828,29 @@ class IOSBroker:
                          % (status, ' / x-err ' + xerr if xerr else ''))
 
     def _signed(self, method, url, headers, body, *, what):
-        """One request with this account's XSTS token (and a Signature when PG_XBOX_SIGN=1). Start-up requests raise
+        """One request with this account's XSTS token, and a Signature when _sign_service() says so. A service that
+        refuses an unsigned request (HTTP 403) gets it once more, signed with this device's key; when that one isn't
+        refused, every later request of this app run is signed from the start (_LEARNED). Start-up requests raise
         CodedError on no answer; the engine's (exchange) the Windows broker's "Native request failed" text."""
+        signed = _sign_service()
+        r = self._send_signed(method, url, headers, body, signed, what)
+        if r.status != 403 or signed:
+            return r
+        again = self._send_signed(method, url, headers, body, True, what)
+        host = urllib.parse.urlsplit(url).hostname or ''
+        if again.status != 403:
+            _LEARNED['sign'] = True
+            self._note('%s refused a request without a signature (HTTP 403) and took it signed (HTTP %d): signing '
+                       'Xbox Live requests for the rest of this run' % (host, again.status))
+        else:
+            self._note('%s refused a request (HTTP 403), signed or not' % host)
+        return again
+
+    def _send_signed(self, method, url, headers, body, sign, what):
         auth = self.auth.authorization()
         sent = dict(headers)
         sent['Authorization'] = auth
-        if _sign_service():
+        if sign:
             sent['Signature'] = self.auth.signer().sign(method, url, body, auth)
         try:
             return self.auth.http(method, url, sent, body, TIMEOUT)
@@ -840,6 +863,13 @@ class IOSBroker:
                 raise CodedError(code, 'Native broker initialization failed: profile check got no answer: %s, %s'
                                  % (kind, words)) from None
             raise send_failure(exc) from None
+
+    def _note(self, text):
+        if self.log:
+            try:
+                self.log('Xbox sign-in (iOS): ' + scrub(text, self.auth.secrets()))
+            except Exception:
+                pass
 
     # --- the engine's requests
 
@@ -921,7 +951,9 @@ def start(target=None, *, data_dir=None, scripts_dir=None, log=None, cancel=None
 
 
 def forget():
-    """Signs out on this device: the kept sign-in (tokens and device key) leaves the Keychain."""
+    """Signs out on this device: the kept sign-in (tokens and device key) leaves the Keychain, and what this run learned
+    about signing goes with the device key."""
+    _LEARNED['sign'] = False
     Auth(log=None, ui=None).forget()
 
 
