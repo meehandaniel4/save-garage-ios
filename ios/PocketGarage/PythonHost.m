@@ -76,6 +76,12 @@ static BOOL started = NO;
     status = Py_InitializeFromConfig(&config);
     PyConfig_Clear(&config);
     if (PyStatus_Exception(status)) { NSLog(@"[PocketGarage] init failed: %s", status.err_msg); return 106; }
+    // CPython 3.13 on iOS always points sys.stdout/stderr at the system log (pylifecycle.c init_apple_streams; no
+    // config switch until 3.14). Put them back on fds 1/2, which EngineController sends to Documents/Logs/engine.log,
+    // so even pg_boot.py's own start-up errors reach that file.
+    PyRun_SimpleString("import sys\n"
+                       "if sys.__stdout__ is not None: sys.stdout = sys.__stdout__\n"
+                       "if sys.__stderr__ is not None: sys.stderr = sys.__stderr__\n");
     return Py_RunMain();
 }
 

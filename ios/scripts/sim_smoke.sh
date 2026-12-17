@@ -34,9 +34,12 @@ LOG="$DATA/Documents/Logs/engine.log"
 ok=""
 for i in $(seq 1 120); do
   if [ -f "$LOG" ] && grep -q "Save Garage running: http://127.0.0.1:" "$LOG"; then ok=1; break; fi
-  if [ -f "$LOG" ] && grep -q "Traceback" "$LOG" && [ "$i" -gt 20 ]; then break; fi
   sleep 1
 done
+if [ -z "$ok" ]; then   # the engine may be up with its output elsewhere: look for its listening socket
+  LPORT=$(lsof -nP -a -c PocketGar -iTCP@127.0.0.1 -sTCP:LISTEN 2>/dev/null | awk 'NR>1{sub(/.*:/,"",$9); print $9; exit}')
+  [ -n "$LPORT" ] && echo "::warning::engine.log has no start line, but PocketGarage listens on $LPORT (answers $(curl -s -o /dev/null -w '%{http_code}' -m 5 http://127.0.0.1:$LPORT/api/state))"
+fi
 echo "----- engine.log -----"; cat "$LOG" 2>/dev/null || echo "(no log at $LOG)"; echo "----------------------"
 xcrun simctl io "$DEV" screenshot "$OUT/1-launch.png" >/dev/null 2>&1 || true
 # one annotation per text block: GitHub shows a step's annotations on the run page, newlines encoded as %0A
@@ -51,7 +54,7 @@ if [ -z "$ok" ]; then
   ls -la "$DATA/Documents" "$DATA/Documents/Logs" > /tmp/pg-docs.txt 2>&1
   lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -i -E "pocketga|^COMMAND" >> /tmp/pg-docs.txt
   note warning "app Documents and listening ports" /tmp/pg-docs.txt
-  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "PocketGarage"' --style compact 2>/dev/null \
+  xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "PocketGarage" AND NOT subsystem BEGINSWITH "com.apple"' --style compact 2>/dev/null \
     | grep -v -E "com.apple.WebKit|com.apple.network|CFNetwork|RunningBoard" | tail -60 > /tmp/pg-syslog.txt
   cat /tmp/pg-syslog.txt
   note error "system log, PocketGarage (not WebKit)" /tmp/pg-syslog.txt
