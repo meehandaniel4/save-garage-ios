@@ -25,47 +25,130 @@ html.sg-ios .brand .brand-sub::after { content: " \00b7  unofficial iOS port of 
 html.sg-ios body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 
 @media (max-width: 700px) {
-  html.sg-ios main { width: calc(100% - 1.5rem); padding-top: 1rem; }
+  html.sg-ios main { width: calc(100% - 1.5rem); padding-top: 1rem; overflow-wrap: break-word; }
 
-  /* masthead: one compact row of round icon buttons that scrolls sideways instead of wrapping into a tall block */
+  /* masthead: the name, then one compact row of round icon pills that scrolls sideways instead of wrapping into a tall
+     block. styles.css pins some pills to the corner on a phone (position: absolute, by id); here every pill is in the row. */
+  html.sg-ios .mast { gap: .65rem; padding-top: .75rem; }
   html.sg-ios .mast-art { opacity: .45; }
-  html.sg-ios .mast-row { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .6rem; }
+  html.sg-ios .mast-row { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .55rem; position: relative; }
   html.sg-ios .mast-side {
     flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; padding-bottom: 2px; margin-inline: -.25rem; padding-inline: .25rem;
+    -webkit-overflow-scrolling: touch; padding-block: 4px; margin-inline: -.25rem; padding-inline: .25rem;
   }
   html.sg-ios .mast-side::-webkit-scrollbar { display: none; }
   html.sg-ios .mast-side > * { flex: 0 0 auto; }
+  html.sg-ios .mast-side > :is(#update-pill, #cv-pill, #ap-pill, #find-pill, #help-pill, #discord-pill, #support-pill, #vip-pill) {
+    position: relative; inset: auto; top: auto; z-index: 1;
+  }
   html.sg-ios .mast-pill-label { display: none; }
   html.sg-ios .mast-pill { min-height: 40px; min-width: 40px; justify-content: center; }
-  html.sg-ios .status { flex: 1 0 100%; order: -1; }
+  html.sg-ios .mast-pill::after { inset: -2px; }      /* the row's own pills: no hit area that reaches its neighbour */
+  html.sg-ios .status { flex: 0 0 auto; flex-wrap: nowrap; order: -1; }
+  html.sg-ios .status .pill { min-height: 40px; }
 
   /* the steps across the top: scroll sideways, each step big enough to tap */
   html.sg-ios .route { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   html.sg-ios .route::-webkit-scrollbar { display: none; }
-  html.sg-ios .steps { grid-template-columns: repeat(var(--count, 6), minmax(4.6rem, 1fr)); min-width: max-content; }
+  html.sg-ios .step { min-height: 44px; min-width: 44px; }
 
   /* touch targets (Apple asks for 44 points) */
   html.sg-ios .btn, html.sg-ios button.link, html.sg-ios .file-btn { min-height: 44px; }
   html.sg-ios .btn.small { min-height: 40px; }
+  html.sg-ios .btn { max-width: 100%; }
 
   /* nothing may push the page wider than the screen */
   html.sg-ios main, html.sg-ios .foot { overflow-x: clip; }
   html.sg-ios main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   html.sg-ios main pre, html.sg-ios main code { white-space: pre-wrap; overflow-wrap: anywhere; }
   html.sg-ios img, html.sg-ios video, html.sg-ios canvas { max-width: 100%; }
+  /* wide two-column studios (3D outfit view, Car Editor list): one column on a phone */
+  html.sg-ios .opv-studio.is-3d, html.sg-ios .opv-studio.is-3d.is-compact { grid-template-columns: minmax(0, 1fr); }
+  html.sg-ios .sgxb-saves, html.sg-ios .sgxb-kept-saves { grid-template-columns: minmax(0, 1fr); }
 
-  /* dialogs fill the phone instead of floating at desktop size */
-  html.sg-ios dialog {
+  /* dialogs fill the phone instead of floating at desktop size. Find a feature (.ffd) and the 3D lightbox keep the
+     full-screen layout styles.css gives them on a phone. */
+  html.sg-ios dialog:not(.ffd):not(.lightbox) {
     max-width: calc(100vw - 1rem); width: calc(100vw - 1rem);
     max-height: calc(100dvh - 2rem); overflow-y: auto; margin: auto;
   }
+  html.sg-ios .dialog-box { padding: 1rem; }
 
-  /* the bar that shows a job's progress stays clear of the home indicator */
+  /* the bar that shows a job's progress, and the toasts, stay on the screen */
   html.sg-ios .pending, html.sg-ios .toast { max-width: calc(100vw - 1rem); }
 
-  html.sg-ios .foot { padding-left: .75rem; padding-right: .75rem; }
+  html.sg-ios .foot { padding-left: .75rem; padding-right: .75rem; padding-bottom: calc(1.5rem + var(--bar-h, 0px)); }
   html.sg-ios .foot-row { flex-direction: column; gap: .6rem; }
+  html.sg-ios .foot-actions { flex-wrap: wrap; }
+  html.sg-ios .foot .credit { max-width: none; }
+}
+
+/* iPhone portrait (iPhone 18 Pro: 402 points wide): a smaller type scale and tighter spacing, so a step's heading and
+   its first choices fit on the first screen. Fields stay at 16px (above) and buttons at 44 points. */
+@media (max-width: 430px) {
+  html.sg-ios main { padding-top: .75rem; padding-bottom: 2rem; }
+  html.sg-ios .brand::before { font-size: 1.35rem; }
+  html.sg-ios .brand-sub { font-size: .75rem; line-height: 1.3; }
+
+  html.sg-ios .title-card { gap: .45rem; margin-bottom: 1rem; }
+  html.sg-ios .title-card h1 { font-size: calc(var(--sg-display-scale) * 1.75rem); line-height: 1.08; max-width: none; }
+  html.sg-ios .title-card p { font-size: 1rem; line-height: 1.45; }
+  html.sg-ios .step-chips { font-size: var(--sg-text-label); gap: .2rem .6rem; }
+  html.sg-ios main h2 { font-size: calc(var(--sg-display-scale) * 1.375rem); }
+  html.sg-ios main h3 { font-size: calc(var(--sg-display-scale) * 1.2rem); }
+  html.sg-ios .st3-body { gap: 1.25rem; }
+  html.sg-ios .panel, html.sg-ios .st3-ready { padding: 1rem; border-radius: 14px; }
+  html.sg-ios .st3-ready li { font-size: 1rem; }
+
+  /* Where's your save? (Choose your console): each choice a compact card, its icon beside its words */
+  html.sg-ios .sgpm-platforms { margin-top: .75rem; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+  html.sg-ios .sgpm-choice {
+    display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); column-gap: .75rem; row-gap: .3rem; align-items: start;
+    padding: .9rem 1rem; min-height: 44px; width: 100%;
+  }
+  html.sg-ios .sgpm-choice > * { grid-column: 2; min-width: 0; }
+  html.sg-ios .sgpm-choice > .icon { grid-column: 1; grid-row: 1 / span 4; width: 1.75rem; height: 1.75rem; }
+  html.sg-ios .sgpm-name { font-size: 1.15rem; }
+  html.sg-ios .sgpm-other { margin-top: .75rem; gap: .6rem; }
+  html.sg-ios .risk { white-space: normal; }
+
+  /* the Xbox steps: Previous, Choose your console and Next on one line; a step's buttons one under another */
+  html.sg-ios .sgxb-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; margin-bottom: .75rem; }
+  html.sg-ios .sgxb-nav .btn { padding-inline: .6rem; font-size: .9375rem; }
+  html.sg-ios .sgxb-page .row { gap: .6rem; margin-block: 1rem; }
+  html.sg-ios .sgxb-page .row > .btn, html.sg-ios .sgxb-page .row > .file-btn, html.sg-ios .sgxb-kept-item .row > .btn { flex: 1 1 100%; }
+  html.sg-ios .sgxb-saves { margin-block: 1rem; gap: .6rem; }
+  html.sg-ios .sgxb-kept-item { padding: .75rem; }
+  html.sg-ios .sgxb-editor-send { margin-block: 1rem; }
+  html.sg-ios .sgxb-editor-send > .btn { flex: 1 1 100%; }
+
+  /* Open a save: the file buttons full width */
+  html.sg-ios .fp-acts > .file-btn, html.sg-ios .fp-acts > .btn { flex: 1 1 100%; }
+  html.sg-ios .plat-picks { gap: .5rem; }
+
+  html.sg-ios .foot { font-size: var(--sg-text-small); }
+}
+
+/* No PS5 on iPhone yet (Danny, 17 Dec): the ways in are Xbox cloud saves and a save file from Files. The PS5's own parts
+   go by their attributes; ios-shell.js marks the rest (.pg-ps5: PS5 status pills and PS5 under Where you'll play it;
+   .pg-folder: Choose a folder, which iOS can't offer a web page) and puts html.pg-xbox on while the Xbox steps show.
+   Outside them the masthead's steps are the PS5's, so they go too. */
+/* PS5-HIDE */
+html.sg-ios [data-sgpm-choice="playstation"],
+html.sg-ios .local-picker .send-have,
+html.sg-ios .enc-pick,
+html.sg-ios details.plat-more[data-keep="xboxGuide"],
+html.sg-ios .saves-where,
+html.sg-ios .saves-safe,
+html.sg-ios #status [data-view="signin"],
+html.sg-ios .pg-ps5,
+html.sg-ios .pg-folder { display: none !important; }
+html.sg-ios:not(.pg-xbox) #route { display: none; }
+/* PS5 chosen under Where you'll play it (the page's default for a decrypted PS5 save): its steps give way to a line */
+html.sg-ios [data-plat-out].pg-ps5-dest > * { display: none !important; }
+html.sg-ios [data-plat-out].pg-ps5-dest::before {
+  content: "Choose where you\2019ll play it: Xbox, VIctory, Whiplash or a PC port."; display: block;
+  color: var(--sg-text-2, #c9c2d6); font-size: var(--sg-text-small, .875rem);
 }
 
 /* Xbox on iPhone: there is no Xbox app to open (the sign-in uses a Microsoft code instead) */

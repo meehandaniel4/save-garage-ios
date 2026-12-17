@@ -22,6 +22,9 @@ struct EngineWebView: UIViewRepresentable {
            let arr = String(data: json, encoding: .utf8) {
             prelude = "window.__pgMobileCSS = \(arr)[0];\n"
         }
+        if let every = Self.tourSeconds {
+            prelude += "window.__pgTour = {every: \(every)};\n"
+        }
         // Page diagnostics: script errors and console errors go to Documents/Logs/page.log (no tokens).
         let diag = """
         (function(){
@@ -62,6 +65,16 @@ struct EngineWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {}
+
+    /// CI screenshots (ios/scripts/sim_smoke.sh): `xcrun simctl launch <device> <bundle> -PGTour 1` turns on a short tour
+    /// of the page (ios-shell.js), one stop every few seconds (`-PGTourEvery <seconds>`, 8 by default). Launch arguments
+    /// land in UserDefaults' argument domain for that launch only, so a normal launch never runs it.
+    static var tourSeconds: Int? {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "PGTour") else { return nil }
+        let every = defaults.integer(forKey: "PGTourEvery")
+        return every > 0 ? min(max(every, 3), 60) : 8
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
         weak var webView: WKWebView?

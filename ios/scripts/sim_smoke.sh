@@ -76,4 +76,31 @@ note notice "page.log (what the page reported)" /tmp/pg-page.txt
 tail -40 "$LOG" | grep -v -i token > /tmp/pg-engine-tail.txt
 note notice "engine.log (last lines)" /tmp/pg-engine-tail.txt
 xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "PocketGarage"' --style compact 2>/dev/null | grep -i -E "pocketgarage|error|fault" | tail -30 || true
+# More screens: launch again with the screenshot tour (-PGTour 1, EngineWebView.swift and ios-shell.js). It scrolls to the
+# Xbox card, opens Open a save, shows the Xbox path's first step, Find a feature, Credits and the footer; it presses
+# nothing that sends, uploads, signs in or deletes. Each stop is a line in page.log ("tour stop N name"); one screenshot
+# per stop, a few seconds after it. A tour that doesn't run is a warning, not a failed smoke test.
+EVERY=6
+xcrun simctl terminate "$DEV" "$BUNDLE" >/dev/null 2>&1 || true
+sleep 2
+xcrun simctl launch "$DEV" "$BUNDLE" -PGTour 1 -PGTourEvery "$EVERY"
+n=1; waited=0; shots=0
+while [ "$waited" -lt 240 ]; do
+  line=$(grep -o "tour stop $n [a-z0-9-]*" "$PLOG" 2>/dev/null | tail -1)
+  if [ -n "$line" ]; then
+    name=${line##* }
+    sleep 3   # half a stop: the page has drawn, the next stop hasn't started
+    xcrun simctl io "$DEV" screenshot "$OUT/5-tour-$(printf '%02d' "$n")-$name.png" >/dev/null 2>&1 && shots=$((shots + 1))
+    n=$((n + 1)); continue
+  fi
+  grep -q "tour done" "$PLOG" 2>/dev/null && break
+  sleep 1; waited=$((waited + 1))
+done
+grep "tour " "$PLOG" 2>/dev/null | sed 's/^/page.log: /'
+if [ "$shots" -eq 0 ]; then
+  echo "::warning::The screenshot tour didn't run (no 'tour stop' line in page.log)"
+else
+  echo "screenshot tour: $shots screens"
+  grep -q "(not found)" "$PLOG" 2>/dev/null && echo "::warning::Some tour stops found nothing to show: $(grep -o 'tour stop [0-9]* [a-z0-9-]* (not found)' "$PLOG" | tr '\n' ';')"
+fi
 echo "Smoke test passed on $DEV"

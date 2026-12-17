@@ -13,6 +13,10 @@
   window.__sgIOSShell = true;
   const post = msg => { try { handler.postMessage(msg); } catch (e) { /* the app has gone */ } };
   document.documentElement.classList.add('sg-ios');
+  // No PS5 on iPhone yet: a console choice of PS5 kept from an earlier build is forgotten before ui/platform-choice.js
+  // reads it, so Connect opens on the choice (Xbox, or a save file) instead of Find your PS5
+  try { if (window.localStorage.getItem('save-garage-platform') === 'playstation') window.localStorage.removeItem('save-garage-platform'); }
+  catch (e) { /* no storage */ }
   // the phone layout (ios-mobile.css), handed in by the app as window.__pgMobileCSS
   if (typeof window.__pgMobileCSS === 'string') {
     const style = document.createElement('style');
@@ -112,10 +116,34 @@
      'Close and reopen Pocket Garage, then try again.'],
     ['Downloads you already made stay on this PC.', 'Downloads you already made stay on this iPhone.'],
   ];
+  // No PS5 on iPhone yet (Danny, 17 Dec): the ways in are Xbox cloud saves and a save file from Files, and the page's
+  // sentences about a PS5 or "this computer" say so. The PS5's own cards, steps and pills are hidden (hidePS5, below).
+  const PS5_WORDS = [
+    ['Story saves for GTA VI on PS5', 'Story saves for GTA VI on Xbox'],
+    ['Save Garage edits GTA VI story saves from a PS5. On Windows it can also try an Xbox Series console, through your Xbox cloud saves.',
+     'Pocket Garage edits GTA VI story saves from your Xbox cloud saves, or a save file you open from Files.'],
+    ['Through the Xbox app on this PC and your Xbox cloud saves.', 'Signs in with a Microsoft code and opens your Xbox cloud saves.'],
+    ['Open a save file from this computer', 'Open a save file'],
+    ['For a PC port of the game, or a save from somewhere else: a decrypted PS5 save, an Xbox, VIctory or Whiplash save, or an earlier download.',
+     'From Files: an Xbox, VIctory or Whiplash save, a decrypted save, or an earlier download.'],
+    ['For an Xbox, choose Xbox above and use the Xbox page’s own Open a save from this computer.',
+     'To put a save file into your Xbox cloud saves, choose Xbox above.'],
+    ['Your downloads stay on this computer. Open a save from one, or a decrypted save file, to edit it without the PS5.',
+     'Your downloads stay on this iPhone. Open a save from one, or a save file from Files, to edit it.'],
+    ['Open a save on this computer', 'Open a save on this iPhone'],
+    ['Open a save from this computer', 'Open a save from this iPhone'],
+    ['Editing a file on this computer', 'Editing a save file'],
+    ['A save file on this computer', 'A save file on this iPhone'],
+    ['You’re editing a decrypted copy, without the PS5.', 'You’re editing a decrypted copy.'],
+    ['Runs on your own computer. Your PS5 talks to it over your home network.', 'Runs on this iPhone.'],
+    ['Runs on your own computer. Xbox saves', 'Runs on this iPhone. Xbox saves'],
+  ];
+  const WORDS = XBOX_WORDS.concat(PS5_WORDS);
+  const HAS_WORDS = /Xbox| PC|PS5|computer/;
   function xboxWords(root) {
     if (!root || (root.nodeType !== 1 && root.nodeType !== 3)) return;
     const text = root.textContent || '';
-    if (text.indexOf('Xbox') < 0 && text.indexOf(' PC') < 0) return;
+    if (!HAS_WORDS.test(text)) return;
     const walk = root.nodeType === 3 ? [root] : (() => {
       const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n);
@@ -123,7 +151,7 @@
     })();
     for (const n of walk) {
       let v = n.nodeValue, changed = false;
-      for (const [from, to] of XBOX_WORDS) if (v.indexOf(from) >= 0) { v = v.split(from).join(to); changed = true; }
+      for (const [from, to] of WORDS) if (v.indexOf(from) >= 0) { v = v.split(from).join(to); changed = true; }
       if (changed) n.nodeValue = v;
     }
   }
@@ -343,4 +371,83 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchUpload);
   else if (document.body) watchUpload();
+
+  // No PS5 on iPhone yet (Danny, 17 Dec). ios-mobile.css hides the PS5's own parts by their attributes (the PS5 card on
+  // Choose your console, Already have a save for your PS5, the encrypted PS5 save, From an Xbox to a PS5, the GarlicSaves
+  // pill); this marks the rest, which have no attribute of their own, with .pg-ps5 (hidden there too):
+  // - html.pg-xbox while the Xbox steps are on the masthead (their buttons carry data-xbox-go). Otherwise the steps there
+  //   are the PS5's (Connect, Pair, Sign in, Download, Edit, Send), so the CSS hides them.
+  // - the PS5 status pills (No PS5 selected, a PS5 paired or not, the PS5 decryption service), outside the Xbox steps
+  // - PS5 under Where you'll play it, and what it shows while PS5 is the one chosen (.pg-ps5-dest)
+  // - Choose a folder (webkitdirectory): iOS has no folder picker for a web page (.pg-folder)
+  const PS5_PILL = /\bPS5\b|\bpaired\b|decryption service/i;
+  function hidePS5() {
+    const html = document.documentElement, xbox = !!document.querySelector('#route [data-xbox-go]');
+    if (html.classList.contains('pg-xbox') !== xbox) html.classList.toggle('pg-xbox', xbox);
+    for (const p of document.querySelectorAll('#status .pill')) {
+      const ps5 = !xbox && PS5_PILL.test(p.textContent || '');
+      if (p.classList.contains('pg-ps5') !== ps5) p.classList.toggle('pg-ps5', ps5);
+    }
+    for (const i of document.querySelectorAll('input[data-plat-dest]')) {
+      const label = i.closest('label');
+      if (label && i.value === 'ps5' && !label.classList.contains('pg-ps5')) label.classList.add('pg-ps5');
+    }
+    for (const out of document.querySelectorAll('[data-plat-out]')) {
+      const ps5 = document.querySelector(`input[data-plat-dest="${out.getAttribute('data-plat-out')}"][value="ps5"]`);
+      const on = !!(ps5 && ps5.checked);
+      if (out.classList.contains('pg-ps5-dest') !== on) out.classList.toggle('pg-ps5-dest', on);
+    }
+    for (const i of document.querySelectorAll('input[webkitdirectory]')) {
+      const label = i.closest('label');
+      if (label && !label.classList.contains('pg-folder')) label.classList.add('pg-folder');
+    }
+    const h = document.querySelector('[data-sgpm-screen="platform"] h1');   // one console: the choice is where the save is
+    if (h && h.textContent === 'Choose your console') h.textContent = 'Where’s your save?';
+  }
+  function watchPS5() {
+    hidePS5();
+    new MutationObserver(hidePS5).observe(document.body, {childList: true, subtree: true});
+    document.addEventListener('change', e => { if (e.target && e.target.matches && e.target.matches('input[data-plat-dest]')) hidePS5(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchPS5);
+  else if (document.body) watchPS5();
+
+  // A screenshot tour for CI, off unless the app was launched with -PGTour 1 (ios/scripts/sim_smoke.sh does), when
+  // EngineWebView.swift sets window.__pgTour = {every: seconds}. Each stop only scrolls, opens a fold, picks Xbox on
+  // Choose your console (which only shows its first step) or opens a view; the only buttons it presses are in NAV, which
+  // open a dialog or a view. It never ticks, sends, uploads, signs in or deletes anything. Each stop goes to page.log
+  // ("tour stop N name"), where sim_smoke.sh waits for it before taking that stop's screenshot.
+  const tour = window.__pgTour;
+  if (tour && typeof tour === 'object') {
+    const every = Math.min(60, Math.max(3, Number(tour.every) || 8)) * 1000;
+    const $ = s => document.querySelector(s);
+    const show = s => { const el = $(s); if (el) el.scrollIntoView({block: 'start'}); return !!el; };
+    const platform = v => { try { window.SGPlatformChoice.selectPlatform(v); return true; } catch (e) { return false; } };
+    const NAV = ['#find-pill', '.foot [data-view="credits"]'];
+    const press = s => { const el = NAV.indexOf(s) >= 0 && $(s); if (el) el.click(); return !!el; };
+    const STOPS = [
+      ['home', () => { window.scrollTo(0, 0); return true; }],
+      ['xbox-card', () => show('[data-sgpm-choice="xbox"]')],
+      ['open-a-save', () => { const d = $('details[data-keep="localPick"]'); if (d) d.open = true; return show('details[data-keep="localPick"]'); }],
+      ['xbox-step-1', () => { const ok = platform('xbox'); window.scrollTo(0, 0); return ok; }],
+      ['xbox-step-1-more', () => show('.sgxb-about')],
+      ['find', () => press('#find-pill')],
+      ['credits', () => { const f = $('#find-dialog'); if (f && f.open) f.close(); platform(null); return press('.foot [data-view="credits"]'); }],
+      ['footer', () => show('footer.foot')],
+    ];
+    let waited = 0;
+    const run = i => {
+      if (i >= STOPS.length) { post({kind: 'log', msg: 'tour done'}); return; }
+      let ok = false;
+      try { ok = STOPS[i][1](); } catch (e) { ok = false; }
+      post({kind: 'log', msg: `tour stop ${i + 1} ${STOPS[i][0]}${ok ? '' : ' (not found)'}`});
+      setTimeout(() => run(i + 1), every);
+    };
+    const start = () => {      // once the page has drawn a step (or after a minute), then one stop every few seconds
+      if ($('main .title-card, main [data-sgxb-screen]') || waited >= 60) setTimeout(() => run(0), 2000);
+      else { waited++; setTimeout(start, 1000); }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  }
 })();
