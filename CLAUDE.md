@@ -29,7 +29,23 @@ Read this file first, then `ios/README.md`. Everything below is the owner's (Dan
    Device/User/XSTS tokens) with the same interface as `native_bridge`, used when `sys.platform == 'ios'`.
 4. Must-have: list and download GTA VI cloud saves (title `7952987A`) and open them.
 5. Experimental: upload via `uploads.py` (check, fresh backup, upload edited saves only, read back). Danny runs it.
-6. Optional: PS5 Data Transfer (needs `NSLocalNetworkUsageDescription`).
+- **No PS5 work for now** (Danny, 17 Dec): no PS5 Data Transfer UI, no `NSLocalNetworkUsageDescription`. Keep only
+  what the engine itself needs to run.
+
+## When this happens, do this (Danny's rules, 17 Dec)
+- When the fork exists: push, start the Mac build, and start 1 subagent on the Xbox sign-in module.
+- When a Mac build fails: fix and retry up to 3 times. If it still fails, add 1 subagent to dig into the error while you keep working.
+- When the first .ipa builds: publish the release, start the mobile layout, and use 2 subagents (layout + Xbox sign-in).
+- When Xbox sign-in code is done: start Xbox download right away and ship them together in one build.
+- When Xbox download is done: build the Xbox upload with backup and restore, using up to 2 subagents.
+- When you're blocked on Danny: message him once, then keep working on any phase that doesn't need him.
+- When Xbox Live rejects an upload: stop uploads, report the exact error, and suggest fallbacks.
+- When upstream releases a new version: merge it, rebuild, and publish a new -ios.N release.
+
+## Progress dashboard
+Danny watches a live dashboard of what every session and subagent is doing. Post an event at each step, each
+Actions run and Release, and a `phase_done` when a phase finishes, as `/mnt/project-files/dashboard/REPORTING.md`
+says. Never put tokens, passwords, Xbox device codes or sign-in links in it.
 
 ## How the app works
 - `ios/PocketGarage/EngineController.swift` picks a free loopback port and a random token, sets the env, then
