@@ -33,6 +33,7 @@ final class EngineController: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        DeviceCodeSheet.shared.install()    // the Xbox sign-in's code sheet (Phase 3), before the engine can ask for it
         let bundle = Bundle.main.bundleURL
         let sgRoot = bundle.appendingPathComponent("savegarage", isDirectory: true)
         let pythonHome = bundle.appendingPathComponent("python", isDirectory: true)

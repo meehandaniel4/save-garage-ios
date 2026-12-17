@@ -6,6 +6,10 @@
 #import "PythonHost.h"
 #import <Python/Python.h>
 #import <UIKit/UIKit.h>
+#import <Security/Security.h>
+#import <stdatomic.h>
+#import <stdlib.h>
+#import <string.h>
 
 @implementation PythonHost
 
@@ -89,4 +93,114 @@ void pocketgarage_open_folder(const char *path) {
         NSURL *url = c.URL;
         if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
     });
+}
+
+// ---- Xbox sign-in (Phase 3): the iOS Keychain and the sign-in code sheet, for engine/xbox_cloud/ios_auth.py ----------
+
+static NSString *const PGKeychainService = @"io.github.meehandaniel4.pocketgarage.xbox";
+NSString *const PocketGarageDeviceCodeShowNotification = @"PocketGarageDeviceCodeShow";
+NSString *const PocketGarageDeviceCodeHideNotification = @"PocketGarageDeviceCodeHide";
+
+// nil when the key isn't UTF-8 (the keys are fixed ASCII names in ios_auth.py)
+static NSMutableDictionary *PGKeychainQuery(const char *key) {
+    NSString *account = [NSString stringWithUTF8String:key];
+    if (!account) return nil;
+    return [@{(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+              (__bridge id)kSecAttrService: PGKeychainService,
+              (__bridge id)kSecAttrAccount: account} mutableCopy];
+}
+
+// Stores (or replaces) one item. Never logs the value.
+__attribute__((visibility("default"), used))
+int pocketgarage_keychain_set(const char *key, const char *value) {
+    if (!key || !value) return -1;
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytes:value length:strlen(value)];
+        NSMutableDictionary *query = PGKeychainQuery(key);
+        if (!query) return -1;
+        NSDictionary *update = @{(__bridge id)kSecValueData: data,
+                                 (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly};
+        OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)update);
+        if (status == errSecItemNotFound) {
+            [query addEntriesFromDictionary:update];
+            status = SecItemAdd((__bridge CFDictionaryRef)query, NULL);
+        }
+        if (status != errSecSuccess) NSLog(@"[PocketGarage] Keychain write failed (%d)", (int)status);
+        return status == errSecSuccess ? 0 : (int)status;
+    }
+}
+
+// A malloc'd, NUL-terminated copy of the item, or NULL when there is none. Free it with pocketgarage_free.
+__attribute__((visibility("default"), used))
+char *pocketgarage_keychain_get(const char *key) {
+    if (!key) return NULL;
+    @autoreleasepool {
+        NSMutableDictionary *query = PGKeychainQuery(key);
+        if (!query) return NULL;
+        query[(__bridge id)kSecReturnData] = @YES;
+        query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+        CFTypeRef found = NULL;
+        OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &found);
+        if (status != errSecSuccess || !found) {
+            if (status != errSecItemNotFound) NSLog(@"[PocketGarage] Keychain read failed (%d)", (int)status);
+            return NULL;
+        }
+        NSData *data = (__bridge_transfer NSData *)found;
+        char *out = malloc(data.length + 1);
+        if (!out) return NULL;
+        memcpy(out, data.bytes, data.length);
+        out[data.length] = '\0';
+        return out;
+    }
+}
+
+__attribute__((visibility("default"), used))
+int pocketgarage_keychain_delete(const char *key) {
+    if (!key) return -1;
+    @autoreleasepool {
+        NSMutableDictionary *query = PGKeychainQuery(key);
+        if (!query) return -1;
+        OSStatus status = SecItemDelete((__bridge CFDictionaryRef)query);
+        return (status == errSecSuccess || status == errSecItemNotFound) ? 0 : (int)status;
+    }
+}
+
+__attribute__((visibility("default"), used))
+void pocketgarage_free(void *p) {
+    free(p);
+}
+
+static atomic_int PGDeviceCodeCancelled = 0;
+
+// Shows the sign-in code sheet (DeviceCodeSheet.swift observes the notification). The code and link go only to it.
+__attribute__((visibility("default"), used))
+void pocketgarage_show_device_code(const char *user_code, const char *verify_url) {
+    if (!user_code || !verify_url) return;
+    atomic_store(&PGDeviceCodeCancelled, 0);
+    NSString *code = [NSString stringWithUTF8String:user_code];
+    NSString *url = [NSString stringWithUTF8String:verify_url];
+    if (!code || !url) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[NSNotificationCenter defaultCenter] postNotificationName:PocketGarageDeviceCodeShowNotification
+                                                            object:nil
+                                                          userInfo:@{@"code": code, @"url": url}];
+    });
+}
+
+__attribute__((visibility("default"), used))
+void pocketgarage_hide_device_code(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[NSNotificationCenter defaultCenter] postNotificationName:PocketGarageDeviceCodeHideNotification object:nil];
+    });
+}
+
+__attribute__((visibility("default"), used))
+int pocketgarage_device_code_cancelled(void) {
+    return atomic_load(&PGDeviceCodeCancelled);
+}
+
+// The sheet's Cancel button: the Python wait sees it within a quarter second and stops.
+__attribute__((visibility("default"), used))
+void pocketgarage_device_code_cancel(void) {
+    atomic_store(&PGDeviceCodeCancelled, 1);
 }

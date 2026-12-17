@@ -11,6 +11,9 @@ It runs the unchanged Save Garage engine (Python 3.13, embedded with BeeWare's P
 SwiftUI app and shows the Save Garage page in a WebView, with a layout tuned for iPhone screens.
 
 Credits: Save Garage by NotHGM and contributors (see `CREDITS.md`), Xbox cloud saves on Windows by LotteWS.
+The iOS Xbox sign-in (`engine/xbox_cloud/ios_auth.py`) adapts code from
+[xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) by Arda Günaydın (MIT License;
+the notice is kept in that file).
 License: GPL-3.0 with the additional terms in `NOTICE`, same as Save Garage.
 
 ## Install
@@ -20,7 +23,9 @@ License: GPL-3.0 with the additional terms in `NOTICE`, same as Save Garage.
 
 ## What works
 - Open a save from Files, edit it, export it through the share sheet.
-- Xbox cloud saves: in progress (sign-in with a Microsoft device code; download first, upload experimental).
+- Xbox cloud saves: in progress. Check Xbox account signs in with a Microsoft code (shown in the app; you enter it
+  on microsoft.com/link in Safari, so Pocket Garage never sees your password). The sign-in is kept in the iOS
+  Keychain on this iPhone only. Download first; upload is experimental.
 
 ## Known limits
 - Folder pickers don't work on iOS; pick single files instead.
