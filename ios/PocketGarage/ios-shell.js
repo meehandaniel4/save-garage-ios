@@ -93,4 +93,49 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addNotice);
   else addNotice();
+
+  // Xbox cloud saves on iPhone sign in with a Microsoft code (engine/xbox_cloud/ios_auth.py), not the Windows Xbox app.
+  // The page's English text describes the Windows way, so these sentences are swapped for the iPhone way.
+  const XBOX_WORDS = [
+    ['Experimental, tested by players, Windows only', 'Experimental. On iPhone this uses Pocket Garage’s own sign-in'],
+    ['Sign in to the Xbox app on this Windows PC. Your console does not need to be connected to this computer.',
+     'Pocket Garage signs in to Xbox with a Microsoft code. Your console doesn’t need to be nearby.'],
+    ['Save Garage uses the Xbox app’s own sign-in on this PC to read and replace GTA VI’s cloud saves.',
+     'Pocket Garage signs in with a Microsoft code, the way Xbox’s own apps do, to read and replace GTA VI’s cloud saves.'],
+    ['No password, token or other game’s saves are read or kept.',
+     'No password or other game’s saves are read or kept. The sign-in is kept only in this iPhone’s Keychain.'],
+    ['Open the Xbox app to choose or change your account, then check the account here.',
+     'Choose Check Xbox account. A code appears: open the sign-in page, enter the code and sign in with the account that plays GTA VI.'],
+    ['Check that the Xbox app is signed in to the account you play GTA VI on, then choose Check Xbox account again.',
+     'Check that you signed in with the account you play GTA VI on, then choose Check Xbox account again.'],
+    ['Check that the Xbox app is signed in, close and reopen Save Garage, then try again. If it fails again, restart the PC.',
+     'Close and reopen Pocket Garage, then try again.'],
+    ['Downloads you already made stay on this PC.', 'Downloads you already made stay on this iPhone.'],
+  ];
+  function xboxWords(root) {
+    if (!root || (root.nodeType !== 1 && root.nodeType !== 3)) return;
+    const text = root.textContent || '';
+    if (text.indexOf('Xbox') < 0 && text.indexOf(' PC') < 0) return;
+    const walk = root.nodeType === 3 ? [root] : (() => {
+      const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n);
+      return out;
+    })();
+    for (const n of walk) {
+      let v = n.nodeValue, changed = false;
+      for (const [from, to] of XBOX_WORDS) if (v.indexOf(from) >= 0) { v = v.split(from).join(to); changed = true; }
+      if (changed) n.nodeValue = v;
+    }
+  }
+  function watchXbox() {
+    xboxWords(document.body);
+    new MutationObserver(records => {
+      for (const r of records) {
+        if (r.type === 'characterData') xboxWords(r.target);
+        else for (const n of r.addedNodes) xboxWords(n);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchXbox);
+  else if (document.body) watchXbox();
 })();

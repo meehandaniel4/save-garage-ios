@@ -67,3 +67,6 @@ html.sg-ios body { padding-left: env(safe-area-inset-left); padding-right: env(s
   html.sg-ios .foot { padding-left: .75rem; padding-right: .75rem; }
   html.sg-ios .foot-row { flex-direction: column; gap: .6rem; }
 }
+
+/* Xbox on iPhone: there is no Xbox app to open (the sign-in uses a Microsoft code instead) */
+html.sg-ios [data-xbox-action="app"] { display: none !important; }
