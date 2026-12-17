@@ -60,7 +60,7 @@ says. Never put tokens, passwords, Xbox device codes or sign-in links in it.
 - The bundle never self-updates (no `build.json`).
 
 ## Build, test, release
-- CI: `.github/workflows/ios.yml` on macos-latest. XcodeGen generates the project from `ios/project.yml`.
+- CI: `.github/workflows/ios.yml` on macos-15-intel (Apple-chip runners kept dropping queued jobs). XcodeGen generates the project from `ios/project.yml`.
   Scripts in `ios/scripts/`: `fetch_python.sh` (BeeWare `3.13-b19` + wheels from the BeeWare anaconda index),
   `prepare_bundle.sh <sdk>`, `install_python.sh` (Xcode build phase), `package_ipa.sh`, `sim_smoke.sh`
   (boots an iPhone Pro simulator, waits for the engine, screenshots).

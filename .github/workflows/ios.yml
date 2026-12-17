@@ -20,7 +20,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # GitHub's Apple-chip Macs dropped two queued runs for lack of capacity (17 Dec 2026); Intel Macs build the same .ipa
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
